@@ -549,7 +549,7 @@ function deliveryForm(s, setEditing) {
   const esc = num(s.escalate_after, 0, 100, 'Reminders before low becomes normal');
   const lim = num(s.daily_limit, 0, 1000, 'Most asks per agent per day');
   const off = num(s.offline_alert_hours, 1, 168, 'Hours of server silence before a warning');
-  const lock = h('select', { 'aria-label': 'Lock screen shows' }, h('option', { value: 'generic', selected: s.lock_screen === 'generic' }, 'Hide the title'), h('option', { value: 'title', selected: s.lock_screen === 'title' }, 'Show the title'));
+  const lock = h('select', { 'aria-label': 'Lock screen shows' }, h('option', { value: 'generic', selected: s.lock_screen === 'generic' }, 'Hide everything'), h('option', { value: 'title', selected: s.lock_screen === 'title' }, 'Show who and what'));
   const save = h('button', { class: 'primary big', type: 'submit' }, 'Save changes');
   const bar = h('div', { class: 'savebar', hidden: true }, save);
   const from = h('label', { class: 'cell' }, h('span', { class: 'cell-text' }, h('span', null, 'From')), qs);
@@ -569,7 +569,7 @@ function deliveryForm(s, setEditing) {
       h('label', { class: 'cell' }, h('span', { class: 'cell-text' }, h('span', null, 'Raise low to normal'), h('span', { class: 'desc' }, 'After this many reminders')), esc),
       h('label', { class: 'cell' }, h('span', { class: 'cell-text' }, h('span', null, 'Daily limit per agent'), h('span', { class: 'desc' }, 'Most asks an agent may send a day')), lim)),
     group('Privacy and safety',
-      h('label', { class: 'cell' }, h('span', { class: 'cell-text' }, h('span', null, 'Lock screen'), h('span', { class: 'desc' }, 'Private facts never appear')), lock),
+      h('label', { class: 'cell' }, h('span', { class: 'cell-text' }, h('span', null, 'Lock screen'), h('span', { class: 'desc' }, 'Payments and private facts stay hidden')), lock),
       h('label', { class: 'cell' }, h('span', { class: 'cell-text' }, h('span', null, 'Warn if the server is silent'), h('span', { class: 'desc' }, 'Hours without an answer from it')), off)),
     bar);
   const dirty = () => { bar.hidden = false; setEditing(true); };

@@ -37,10 +37,18 @@ each. Each can be revisited while the protocol is a draft.
   to: a lost phone's passkey may be in the same iCloud or Google account as the thief's copy.
   A device that verified itself with that synced passkey then registers its own. Passkeys
   can also be revoked one by one (`DELETE /client/v1/passkeys/{id}`).
-- **Web Push carries no content**, like the native design: the event, the Ask id, the urgency
-  and the open count, and only with `lock_screen: "title"` the Ask's title (never when a fact
-  is `sensitive`). `sync` events are not pushed to browsers: iOS and Chrome require every push
-  to show a notification, so a silent push is impossible; the PWA syncs when opened.
+- **Notifications say who is asking and what, except for private Asks** (2026-12-08, the
+  owner's first real notification: "Could the notifications we receive be more specific").
+  With `lock_screen: "title"`, now the default, Web Push carries the agent's name, the Ask's
+  kind and its title, besides the event, the Ask id, the urgency and the open count. The
+  payload is encrypted end to end to the browser (RFC 8291), so Apple's, Google's and
+  Mozilla's push services can't read it; what remains is the lock screen, which anyone
+  holding the phone can read. So an Ask with a `sensitive` fact, an `action` (a payment, an
+  order, an unlock) or assurance `A2` shows only the agent and its kind ("Needs your
+  approval"), and `lock_screen: "generic"` still hides everything. `sync` events are not
+  pushed to browsers: iOS and Chrome require every push to show a notification, so a silent
+  push is impossible; the PWA syncs when opened. Native gateway and UnifiedPush pushes carry
+  no preview: those payloads are not encrypted to the device.
 - **The offline alert needs the PWA to be opened.** A closed PWA can't run in the background
   on iOS, so it can't notice it hasn't synced for `offline_alert_hours`; it warns when next
   opened. The server could push such an alert in future, since it knows when a device last

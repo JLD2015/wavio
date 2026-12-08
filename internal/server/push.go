@@ -136,8 +136,11 @@ func (s *Server) sendWebPush(ctx context.Context, p pusher, j pushJob, count int
 	var keys struct{ P256dh, Auth string }
 	json.Unmarshal(p.Data, &keys)
 	msg := map[string]any{"event": j.event, "ask": j.ask, "urgency": j.urgency, "counts": map[string]int{"open": count}, "server": s.cfg.PublicURL}
-	if title := s.previewTitle(ctx, j); title != "" {
-		msg["title"] = title
+	if p := s.preview(ctx, j); p != nil {
+		msg["agent"], msg["kind"] = p.Agent, p.Kind
+		if p.Title != "" {
+			msg["title"] = p.Title
+		}
 	}
 	body, _ := json.Marshal(msg)
 	urgency := map[string]string{"low": "low", "normal": "normal", "critical": "high"}[j.urgency]
@@ -157,34 +160,55 @@ func (s *Server) sendWebPush(ctx context.Context, p pusher, j pushJob, count int
 	}
 }
 
-// previewTitle is the Ask's title, only when the person chose title
-// previews and the Ask has no sensitive fact. Web Push payloads are
-// encrypted to the browser, so the push service can't read it.
-func (s *Server) previewTitle(ctx context.Context, j pushJob) string {
+// preview is what a notification may show about an Ask, when the person
+// chose title previews (lock_screen "title"): the agent's name, the Ask's
+// kind and, unless the Ask is private, its title. Web Push payloads are
+// encrypted to the browser (RFC 8291), so the push service can't read them;
+// the limits here are for the lock screen, which anyone nearby can.
+type preview struct {
+	Agent string // the agent's display name
+	Kind  string // question, approval, request, notice or alert
+	Title string // empty when the Ask is private
+}
+
+func (s *Server) preview(ctx context.Context, j pushJob) *preview {
 	if j.ask == "" {
-		return ""
+		return nil
 	}
 	a, err := loadAsk(ctx, s.db, j.ask)
 	if err != nil {
-		return ""
+		return nil
 	}
 	st, err := s.loadSettings(ctx, a.Principal)
 	if err != nil || st.LockScreen != "title" {
-		return ""
+		return nil
 	}
 	v, err := s.view(ctx, s.db, a, false, true)
 	if err != nil {
-		return ""
+		return nil
 	}
+	p := &preview{Agent: v.AgentInfo.Name, Kind: v.Kind}
+	if privateAsk(v) {
+		return p
+	}
+	p.Title = v.Title
+	if v.FollowUp != nil && a.State == "input_required" {
+		p.Title = v.FollowUp.Title
+	}
+	return p
+}
+
+// privateAsk reports whether an Ask's title stays off the lock screen: it
+// has a sensitive fact, or it approves an action (a payment, an order, an
+// unlock), whose title names amounts and accounts. Its notification still
+// names the agent and says what kind of answer is wanted.
+func privateAsk(v *AskView) bool {
 	for _, f := range v.Facts {
 		if f.Sensitive {
-			return ""
+			return true
 		}
 	}
-	if v.FollowUp != nil && a.State == "input_required" {
-		return v.FollowUp.Title
-	}
-	return v.Title
+	return v.Action != nil || v.Assurance == "A2"
 }
 
 // sendUnifiedPush posts the wake-up straight to a UnifiedPush or Web Push
