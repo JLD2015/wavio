@@ -173,6 +173,18 @@ CREATE TABLE passkeys (
 );
 CREATE INDEX passkeys_principal ON passkeys(principal);
 `,
+	// 3: one-time setup links, so an account's password can be set from a
+	// phone (hilpd setup-link). Only the token's hash is kept.
+	`
+CREATE TABLE setup_links (
+  hash TEXT PRIMARY KEY,
+  address TEXT,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  expires TEXT NOT NULL,
+  used_at TEXT
+);
+`,
 }
 
 func migrate(ctx context.Context, db *sql.DB) error {

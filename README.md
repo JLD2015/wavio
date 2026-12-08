@@ -30,7 +30,7 @@ reference server (`hilpd`) and the web app.
 git clone https://github.com/JLD2015/wavio.git && cd wavio
 cp .env.example .env     # set HILP_HOST
 docker compose up -d --build
-docker compose exec hilpd hilpd principal add you@example.com "Your Name"
+docker compose logs hilpd   # open the one-time setup link on your phone to create your account
 docker compose exec hilpd hilpd agent add bot@example.com you@example.com "My agent"
 ```
 

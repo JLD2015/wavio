@@ -222,6 +222,9 @@ function signInScreen(error) {
   page = null;
   const st = push.status();
   const addr = h('input', { type: 'email', autocomplete: 'username', placeholder: 'you@example.com', inputmode: 'email', 'aria-label': 'Your address (optional)', enterkeyhint: 'go' });
+  // A setup link ends at /app/?address=…, so the address is already filled in.
+  const hint = new URLSearchParams(location.search).get('address');
+  if (hint && /^[^\s@]+@[^\s@]+$/.test(hint)) addr.value = hint;
   const btn = h('button', { class: 'primary big', onclick: () => busy(btn, api.beginSignIn(addr.value.trim()).catch((e) => toast(e.message, 'error'))) }, 'Sign in');
   addr.addEventListener('keydown', (e) => { if (e.key === 'Enter') btn.click(); });
   mount(root, h('main', { class: 'splash welcome' },

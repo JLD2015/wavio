@@ -2,6 +2,7 @@
 //
 //	hilpd serve                         run the server
 //	hilpd healthcheck                   exit 0 if the local server answers
+//	hilpd setup-link [address]          a one-time link to set a password from a phone
 //	hilpd principal add <address> [name]
 //	hilpd principal passwd <address>
 //	hilpd principal totp <address> on|off
@@ -58,7 +59,7 @@ func env(k, def string) string {
 }
 
 func usage() error {
-	return errors.New("usage: hilpd serve | healthcheck | principal add|passwd|totp | agent add|grant|token|disable|enable|list | device list|verify|revoke | backup (see the README)")
+	return errors.New("usage: hilpd serve | healthcheck | setup-link [address] | principal add|passwd|totp | agent add|grant|token|disable|enable|list | device list|verify|revoke | backup (see the README)")
 }
 
 func run(args []string) error {
@@ -98,6 +99,19 @@ func run(args []string) error {
 	switch {
 	case args[0] == "serve":
 		return serve(db)
+	case args[0] == "setup-link":
+		link, err := adm.IssueSetupLink(ctx, os.Getenv("HILP_PUBLIC_URL"), arg(1), "admin")
+		if err != nil {
+			return err
+		}
+		what := "create the first account"
+		switch {
+		case link.Reset:
+			what = "choose a new password for " + link.Address
+		case link.Address != "":
+			what = "create the account " + link.Address
+		}
+		fmt.Printf("Open this link on your phone to %s.\nIt works once, until %s UTC:\n\n%s\n\n", what, link.Expires.Format("2006-01-02 15:04"), link.URL)
 	case sub == "principal add":
 		pw, err := password()
 		if err != nil {
@@ -212,6 +226,22 @@ func password() (string, error) {
 	return strings.TrimRight(line, "\r\n"), nil
 }
 
+// firstStart prints a one-time setup link while the server has no account,
+// so the first person can set up from a phone instead of a terminal.
+func firstStart(ctx context.Context, sdb *sql.DB, public string, log *slog.Logger) {
+	var n int
+	if err := sdb.QueryRowContext(ctx, `SELECT COUNT(*) FROM principals`).Scan(&n); err != nil || n > 0 {
+		return
+	}
+	link, err := (&server.Admin{DB: sdb}).IssueSetupLink(ctx, public, "", "startup")
+	if err != nil {
+		log.Error("setup link", "err", err)
+		return
+	}
+	log.Info("no account yet: open the setup link on your phone to create the first one (it works once; hilpd setup-link makes another)",
+		"setup_link", link.URL, "expires", link.Expires.Format(time.RFC3339))
+}
+
 func table(rows [][]string, err error) error {
 	if err != nil {
 		return err
@@ -237,6 +267,7 @@ func serve(sdb *sql.DB) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	firstStart(ctx, sdb, public, log)
 	go s.Run(ctx)
 	srv := &http.Server{Addr: env("HILP_LISTEN", ":8080"), Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() {

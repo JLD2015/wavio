@@ -151,6 +151,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /oauth/token", s.handleToken)
 	mux.HandleFunc("POST /oauth/revoke", s.handleRevoke)
 
+	// One-time setup links (hilpd setup-link): set a password from a phone.
+	mux.HandleFunc("GET /setup/{token}", s.handleSetup)
+	mux.HandleFunc("POST /setup/{token}", s.handleSetupPost)
+
 	// Agent API.
 	a := func(h agentHandler) http.Handler { return s.versioned(s.agentAuth(h)) }
 	mux.Handle("GET /agent/v1/me", a(s.agentMe))
