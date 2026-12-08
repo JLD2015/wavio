@@ -73,7 +73,7 @@ if (!pages.length) {
     const next = pages[n + 1];
     const pager = next ? `<a class="next" href="${next.page}"><small>Next</small>${next.label}</a>` : '';
     writeFileSync(join(out, 'spec', p.page), fill(template, {
-      title: title || p.label, content: html, sidebar, pager,
+      title: title || p.label, content: html, sidebar, pager, path: p.page === 'index.html' ? '' : p.page,
       source: `${brand.repoUrl}/blob/main/docs/${p.file}`,
     }));
   });
