@@ -1,0 +1,29 @@
+{$HILP_HOST} {
+	encode zstd gzip
+
+	# The PWA's OAuth client metadata document comes from hilpd (it names this origin).
+	handle /app/client.json {
+		reverse_proxy hilpd:8080
+	}
+
+	# The PWA itself: static files, with the service worker scoped to /app/.
+	handle /app/* {
+		root * /srv
+		# Revalidate every file (ETag), so a new PWA build is picked up at once.
+		header Cache-Control "no-cache"
+		header /app/sw.js Service-Worker-Allowed "/app/"
+		header X-Content-Type-Options nosniff
+		header Referrer-Policy no-referrer
+		header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		try_files {path} /app/index.html
+		file_server
+	}
+	redir /app /app/
+
+	# Everything else is the Inbox server. Sync long-polls for up to 60 s.
+	handle {
+		reverse_proxy hilpd:8080 {
+			flush_interval -1
+		}
+	}
+}

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{title}} · {{name}}</title>
+<meta name="description" content="The {{name}} specification, version {{protocolVersion}}: an open protocol for AI agents that need a person to answer, decide or approve.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body class="spec-page">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-mark" viewBox="0 0 48 48"><path d="M38.1 18.87A15 15 0 1 1 29.13 9.9" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"/><circle class="mark-dot" cx="34.61" cy="13.39" r="3.7"/></symbol>
+</defs></svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav stuck" id="nav">
+  <div class="nav-in">
+    <a class="brand" href="../" aria-label="{{name}} home"><svg class="mark"><use href="#i-mark"/></svg><span>{{name}}</span></a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="../#how">How it works</a>
+      <a href="../#approvals">Approvals</a>
+      <a href="../#protocol">Protocol</a>
+      <a href="./" aria-current="page">Specification</a>
+      <a href="{{repoUrl}}">GitHub</a>
+      <a class="go" href="../#run">Get started <span class="arr">→</span></a>
+    </nav>
+  </div>
+</header>
+<div class="spec">
+  <aside class="spec-side">
+    <p class="spec-ver">Specification <span class="badge">{{protocolVersion}} · Draft</span></p>
+    <ul class="spec-nav">{{sidebar}}</ul>
+  </aside>
+  <main class="prose" id="main">
+    {{content}}
+    <footer class="spec-foot">{{pager}}<a class="src" href="{{source}}">View the source of this page</a></footer>
+  </main>
+</div>
+<footer class="foot">
+  <div class="wrap foot-in">
+    <a class="brand" href="../"><svg class="mark"><use href="#i-mark"/></svg><span>{{name}}</span></a>
+    <nav aria-label="Footer"><a href="./">Specification</a><a href="{{deployUrl}}">Deploy guide</a><a href="{{repoUrl}}">GitHub</a></nav>
+    <p>© {{year}} {{name}}. An open protocol for humans in the loop.</p>
+  </div>
+</footer>
+</body>
+</html>

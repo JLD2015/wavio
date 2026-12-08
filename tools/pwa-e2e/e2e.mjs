@@ -1,0 +1,155 @@
+// End-to-end test of the web app against a local hilpd (deploy/pwa/README.md,
+// Testing): two browsers with virtual passkeys, an agent asking six kinds of
+// Ask, an A2 approval, the offline outbox, and approving a second device.
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+import { putAsk } from './agent.mjs';
+import { mkdirSync } from 'node:fs';
+const shots = process.env.SHOTS || '/tmp/hilp-shots/';
+mkdirSync(shots, { recursive: true });
+const APP = 'http://localhost:8443/app/';
+const log = (...a) => console.log('•', ...a);
+const browser = await chromium.launch();
+
+async function device(name) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => log(name, 'pageerror:', e.message));
+  page.on('console', (m) => { if (m.type() === 'error') log(name, 'console:', m.text()); });
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  return { ctx, page, cdp };
+}
+
+async function signIn(page, devName) {
+  await page.goto(APP);
+  await page.click('button:has-text("Sign in")');
+  await page.waitForURL(/oauth\/authorize/);
+  await page.fill('#a', 'sam@fernhill.example');
+  await page.fill('#p', 'pw-test-123456');
+  await page.fill('#d', devName);
+  await page.click('button.go');
+  await page.waitForSelector('text=Protect your approvals');
+}
+
+// Device 1: first device, passkey → verified.
+const d1 = await device('phone');
+await signIn(d1.page, 'Test phone');
+await d1.page.screenshot({ path: shots + '02-setup.png' });
+await d1.page.click('button:has-text("Create a passkey"):not([disabled])');
+await d1.page.waitForSelector('nav.tabs');
+log('device 1 verified, inbox shown:', await d1.page.textContent('main'));
+
+const waiting = (n, timeout = 15000) => d1.page.waitForSelector(`.lists[data-open="${n}"]`, { timeout });
+
+// Agent asks; the open app gets them by long-poll.
+const q = await putAsk({ topic: 'servers/erpnext', kind: 'question', title: 'Restart ERPNext now, or wait for the maintenance window?', detail: 'Memory has been above 90% for 3 hours.\nThe workers are swapping.',
+  facts: [{ text: 'Memory 93% for 3 h', source: 'node_exporter', at: new Date().toISOString() }, { text: 'The accountant wrote:', quote: 'Please don’t restart before 10:00. http://evil.example/x', untrusted: true, source: 'email, 8 Dec' }],
+  recommendation: { option: 'now', reason: 'Nobody is using it before 07:00' },
+  answer: { type: 'choice', options: [{ id: 'now', label: 'Restart now' }, { id: 'window', label: 'Wait for the window', description: 'Saturday 02:00' }, { id: 'other', label: 'Something else', text: 'required' }] } });
+const ap = await putAsk({ topic: 'accounting/audit', kind: 'approval', title: 'Book the Fernhill year-end close for FY2026?',
+  facts: [{ text: '14 closing entries; profit before tax R 1 204 300 to R 1 187 950', source: 'ERPNext PCV draft' }],
+  recommendation: { option: 'approve', reason: 'Matches the audit report; no VAT effect' },
+  answer: { type: 'choice', options: [{ id: 'approve', label: 'Approve' }, { id: 'change', label: 'Change', text: 'required' }] },
+  action: { type: 'erpnext.period-close', params: { company: 'Fernhill', year: 'FY2026', net: '-16350.00 ZAR' } } });
+const al = await putAsk({ kind: 'alert', urgency: 'critical', topic: 'servers/website', title: 'The website is down', answer: { type: 'none' }, facts: [{ text: 'HTTP 502 since 06:58', source: 'uptime check' }] });
+const am = await putAsk({ kind: 'question', mode: 'test', topic: 'property/deals', title: 'What rent should we offer for Unit 4?', recommendation: { value: { amount: '18500.00', currency: 'ZAR' }, reason: 'Market median for 120 m²' }, answer: { type: 'amount', currency: 'ZAR' } });
+const fm = await putAsk({ kind: 'question', topic: 'personal/travel', title: 'Which dates suit you for the Joburg trip?', urgency: 'low', recommendation: { reason: 'Fill in what suits you' },
+  answer: { type: 'form', schema: { type: 'object', properties: { from: { type: 'string', format: 'date', title: 'From' }, nights: { type: 'integer', title: 'Nights', minimum: 1, maximum: 14 }, hotel: { type: 'string', title: 'Hotel', enum: ['a', 'b'], enumNames: ['Saxon', 'Hyatt'] }, car: { type: 'boolean', title: 'Hire a car' } }, required: ['from', 'nights'] } } });
+const rq = await putAsk({ kind: 'request', topic: 'home', title: 'Replace the battery in the front-door sensor', answer: { type: 'done' } });
+await waiting(6, 40000);
+log('long-poll delivered 6 asks');
+await d1.page.screenshot({ path: shots + '03-inbox.png', fullPage: true });
+
+const primary = 'button[data-primary]';
+const open = async (a) => { await d1.page.goto(APP + '#/ask/' + a.id); await d1.page.waitForSelector('article.ask'); await d1.page.waitForTimeout(200); };
+const state = async (a) => (await (await fetch(`http://127.0.0.1:8080/agent/v1/asks/${a.id}`, { headers: { Authorization: 'Bearer ' + process.env.AGENT_TOKEN, 'HILP-Version': '2027-01' } })).json());
+
+await open(q); await d1.page.screenshot({ path: shots + '04-question.png', fullPage: true });
+await d1.page.click(primary);
+await waiting(5);
+let s = await state(q); log('question:', s.state, JSON.stringify(s.responses?.[0]?.value), s.responses?.[0]?.assurance);
+
+await open(ap); await d1.page.screenshot({ path: shots + '05-approval.png', fullPage: true });
+await d1.page.click(primary);
+await waiting(4);
+s = await state(ap); log('approval:', s.state, JSON.stringify(s.responses?.[0]?.value), 'assurance', s.responses?.[0]?.assurance, 'proof', s.responses?.[0]?.proof?.type);
+
+await open(am); await d1.page.screenshot({ path: shots + '06-amount-test.png', fullPage: true });
+await d1.page.fill('input[inputmode=decimal]', '19000');
+await d1.page.click(primary);
+await waiting(3);
+s = await state(am); log('amount:', s.state, JSON.stringify(s.responses?.[0]?.value));
+
+await open(fm); await d1.page.screenshot({ path: shots + '07-form.png', fullPage: true });
+await d1.page.fill('input[type=date]', '2027-01-12');
+await d1.page.fill('input[type=number]', '3');
+await d1.page.selectOption('select', 'b');
+await d1.page.check('.schema input[type=checkbox]');
+await d1.page.click(primary);
+await waiting(2);
+s = await state(fm); log('form:', s.state, JSON.stringify(s.responses?.[0]?.value));
+
+await open(al); await d1.page.screenshot({ path: shots + '08-alert.png', fullPage: true });
+await d1.page.click('button:has-text("Got it")');
+await waiting(1);
+s = await state(al); log('alert:', s.state, JSON.stringify(s.responses?.[0]?.value));
+
+// Request: ask back, with a standing rule on a later answer.
+await open(rq);
+await d1.page.click('button:has-text("Ask back")');
+await d1.page.fill('.sheet textarea', 'Which battery type?');
+await d1.page.click('.sheet [data-sheet-primary]');
+await waiting(0);
+s = await state(rq); log('request ask-back:', s.state, s.responses?.[0]?.outcome, JSON.stringify(s.responses?.[0]?.value));
+
+// Offline outbox: answer while the network is down, then come back.
+const q2 = await putAsk({ kind: 'question', topic: 'servers/erpnext', title: 'Offline test: keep the backups for 30 days?', recommendation: { value: true, reason: 'Matches the policy' }, answer: { type: 'confirm' } });
+await d1.page.waitForSelector(`a[href="#/ask/${q2.id}"]`, { timeout: 40000 });
+await open(q2);
+await d1.ctx.setOffline(true);
+await d1.page.click(primary);
+await d1.page.waitForTimeout(1500);
+await d1.page.screenshot({ path: shots + '09-offline.png', fullPage: true });
+log('offline banner:', await d1.page.textContent('#status'));
+s = await state(q2); log('while offline, server state:', s.state);
+await d1.ctx.setOffline(false);
+await d1.page.waitForTimeout(4000);
+s = await state(q2); log('back online:', s.state, JSON.stringify(s.responses?.[0]?.value), 'responses', s.responses.length);
+
+// Device 2: a new passkey → pending → approved from device 1.
+const d2 = await device('laptop');
+await signIn(d2.page, 'Test laptop');
+await d2.page.click('button:has-text("Create a passkey"):not([disabled])');
+await d2.page.waitForSelector('text=Approve this device');
+const code = await d2.page.textContent('.code');
+await d2.page.screenshot({ path: shots + '10-pending.png', fullPage: true });
+log('device 2 pending, code', code);
+await d1.page.goto(APP + '#/settings');
+await d1.page.waitForSelector('button:has-text("Approve")', { timeout: 40000 });
+await d1.page.screenshot({ path: shots + '11-settings.png', fullPage: true });
+await d1.page.click('button:has-text("Approve")');
+log('code on device 1:', await d1.page.textContent('.sheet .code'), 'matches:', (await d1.page.textContent('.sheet .code')) === code);
+await d1.page.screenshot({ path: shots + '11b-approve-device.png' });
+await d1.page.click('.sheet [data-sheet-primary]');
+await d1.page.waitForTimeout(1500);
+await d2.page.click('button:has-text("I’ve approved it")');
+await d2.page.waitForSelector('nav.tabs');
+log('device 2 verified:', await d2.page.textContent('main'));
+await d2.page.goto(APP + '#/history');
+await d2.page.waitForTimeout(800);
+await d2.page.screenshot({ path: shots + '12-history.png', fullPage: true });
+
+// Device 1: settings save.
+await d1.page.goto(APP + '#/settings');
+await d1.page.waitForSelector('form.delivery');
+await d1.page.fill('form.delivery input[type=number] >> nth=0', '12');
+await d1.page.click('.savebar button');
+await d1.page.waitForTimeout(800);
+log('settings saved toast seen:', await d1.page.locator('.toast').count());
+
+// Service worker push handler, through CDP.
+const sw = await d1.ctx.serviceWorkers();
+log('service workers:', sw.map((w) => w.url()));
+await browser.close();

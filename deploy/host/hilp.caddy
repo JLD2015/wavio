@@ -1,0 +1,29 @@
+# Site block for a host's own Caddy: save as /etc/caddy/hilp.caddy and add
+# "import /etc/caddy/hilp.caddy" to /etc/caddy/Caddyfile. Replace
+# hilp.example.com with the server's name. The PWA's files live in /srv/hilp/app.
+hilp.example.com {
+	encode zstd gzip
+
+	handle /app/client.json {
+		reverse_proxy 127.0.0.1:8787
+	}
+
+	handle /app/* {
+		root * /srv/hilp
+		header Cache-Control "no-cache"
+		header /app/sw.js Service-Worker-Allowed "/app/"
+		header X-Content-Type-Options nosniff
+		header Referrer-Policy no-referrer
+		header Strict-Transport-Security "max-age=31536000"
+		header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		try_files {path} /app/index.html
+		file_server
+	}
+	redir /app /app/
+
+	handle {
+		reverse_proxy 127.0.0.1:8787 {
+			flush_interval -1
+		}
+	}
+}

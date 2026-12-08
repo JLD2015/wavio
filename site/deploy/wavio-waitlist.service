@@ -1,0 +1,19 @@
+[Unit]
+Description=Wavio website waitlist
+After=network.target
+
+[Service]
+User=wavio-site
+Group=wavio-site
+Environment=WAITLIST_FILE=/var/lib/wavio-site/waitlist.jsonl
+Environment=WAITLIST_ADDR=127.0.0.1:8788
+ExecStart=/usr/local/bin/wavio-waitlist
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/wavio-site
+
+[Install]
+WantedBy=multi-user.target

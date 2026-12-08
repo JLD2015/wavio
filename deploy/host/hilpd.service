@@ -1,0 +1,43 @@
+# hilpd as a systemd service, for a host whose own Caddy already serves 80/443
+# (see docs/deploy.md, "On a host that already runs Caddy").
+[Unit]
+Description=HILP Inbox server (hilpd)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=hilp
+Group=hilp
+EnvironmentFile=/etc/hilp/hilpd.env
+ExecStart=/usr/local/bin/hilpd serve
+Restart=on-failure
+RestartSec=5
+MemoryMax=256M
+
+# Sandbox: hilpd writes only its database directory.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/hilp
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

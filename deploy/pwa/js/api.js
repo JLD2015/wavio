@@ -1,0 +1,179 @@
+// The Client API: discovery, OAuth 2.1 sign-in with PKCE, tokens, requests.
+// Used by the page and by the service worker, so no DOM here.
+import { kv, wipe } from './db.js';
+import { b64url, sha256, randomB64url } from './enc.js';
+
+export const VERSION = '2027-01';
+const ORIGIN = self.location.origin;
+const BASE = new URL('../', import.meta.url).pathname; // "/app/"
+export const CLIENT_ID = ORIGIN + BASE + 'client.json';
+export const REDIRECT_URI = ORIGIN + BASE + 'callback';
+
+export class ApiError extends Error {
+  constructor(status, code, detail) {
+    super(detail || code || 'HTTP ' + status);
+    this.status = status;
+    this.code = code;
+  }
+}
+export class SignedOut extends Error {}
+
+// ---- Discovery ----
+
+export async function discover() {
+  const cached = await kv.get('config');
+  if (cached && cached.fetched > Date.now() - 6 * 3600e3) return cached;
+  // The PWA is served by the server it talks to, so discovery starts at its
+  // own origin; a delegating document is still followed, as the spec says.
+  let doc = await getJSON(ORIGIN + '/.well-known/hilp');
+  if (doc.hilp && !doc.hilp.versions && doc.hilp.server) doc = await getJSON(doc.hilp.server + '/.well-known/hilp');
+  const h = doc.hilp || {};
+  if (!(h.versions || []).includes(VERSION)) throw new ApiError(0, 'unsupported_version', `This server does not speak HILP ${VERSION}.`);
+  const as = await getJSON(h.authorization_server + '/.well-known/oauth-authorization-server');
+  const config = {
+    server: h.server,
+    client_api: h.client_api,
+    features: h.features || [],
+    web_push: h.web_push || null,
+    webauthn: h.webauthn || null,
+    authorization_endpoint: as.authorization_endpoint,
+    token_endpoint: as.token_endpoint,
+    revocation_endpoint: as.revocation_endpoint,
+    issuer: as.issuer,
+    fetched: Date.now(),
+  };
+  await kv.set('config', config);
+  return config;
+}
+
+async function getJSON(url) {
+  const r = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+  if (!r.ok) throw new ApiError(r.status, 'discovery', `${url} answered ${r.status}`);
+  return r.json();
+}
+
+// ---- Sign in ----
+
+export async function beginSignIn(address) {
+  const cfg = await discover();
+  const verifier = randomB64url(32);
+  const state = randomB64url(16);
+  await kv.set('pkce', { verifier, state, created: Date.now() });
+  const u = new URL(cfg.authorization_endpoint);
+  u.search = new URLSearchParams({
+    response_type: 'code',
+    client_id: CLIENT_ID,
+    redirect_uri: REDIRECT_URI,
+    code_challenge: b64url(sha256(verifier)),
+    code_challenge_method: 'S256',
+    state,
+    scope: 'hilp',
+    ...(address ? { login_hint: address } : {}),
+  }).toString();
+  // Same-origin navigation: an installed iOS web app stays in its own window.
+  location.assign(u.toString());
+}
+
+export async function finishSignIn(params) {
+  const cfg = await discover();
+  const pkce = await kv.get('pkce');
+  await kv.del('pkce');
+  if (params.get('error')) {
+    throw new ApiError(0, params.get('error'), params.get('error') === 'access_denied' ? 'Sign-in was cancelled.' : params.get('error_description') || params.get('error'));
+  }
+  if (!pkce || params.get('state') !== pkce.state) throw new ApiError(0, 'bad_state', 'This sign-in was not started here. Try again.');
+  if (params.get('iss') && params.get('iss') !== cfg.issuer) throw new ApiError(0, 'bad_issuer', 'The sign-in came back from the wrong server.');
+  const tok = await tokenRequest(cfg, {
+    grant_type: 'authorization_code',
+    code: params.get('code'),
+    redirect_uri: REDIRECT_URI,
+    client_id: CLIENT_ID,
+    code_verifier: pkce.verifier,
+  });
+  await kv.set('identity', { device_id: tok.device_id, principal: tok.principal });
+  return tok;
+}
+
+async function tokenRequest(cfg, form) {
+  const r = await fetch(cfg.token_endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(form).toString(),
+  });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(r.status, body.error || 'token', body.error_description || 'The server refused the sign-in.');
+  const t = {
+    access: body.access_token,
+    refresh: body.refresh_token,
+    expires_at: Date.now() + (body.expires_in || 3600) * 1000,
+  };
+  await kv.set('tokens', t);
+  return { ...t, device_id: body.device_id, principal: body.principal };
+}
+
+// Refresh tokens rotate, and one used twice signs the device out. The page,
+// other tabs and the service worker may all want to refresh, so a Web Lock
+// makes it one at a time, and whoever gets the lock first re-reads the tokens.
+function withLock(fn) {
+  if (self.navigator && navigator.locks) return navigator.locks.request('hilp-token', fn);
+  return fn();
+}
+
+async function accessToken(failed) {
+  const t = await kv.get('tokens');
+  if (!t) throw new SignedOut();
+  if (t.access !== failed && t.expires_at > Date.now() + 60e3) return t.access;
+  return withLock(async () => {
+    const cur = await kv.get('tokens');
+    if (!cur) throw new SignedOut();
+    if (cur.access !== failed && cur.expires_at > Date.now() + 60e3) return cur.access;
+    const cfg = await discover();
+    try {
+      const n = await tokenRequest(cfg, { grant_type: 'refresh_token', refresh_token: cur.refresh, client_id: CLIENT_ID });
+      return n.access;
+    } catch (e) {
+      if (e.status === 400 || e.status === 401) { await kv.del('tokens'); throw new SignedOut(); }
+      throw e;
+    }
+  });
+}
+
+export async function signedIn() {
+  return !!(await kv.get('tokens'));
+}
+
+// ---- Requests ----
+
+export async function call(method, path, body, { signal } = {}) {
+  const cfg = await discover();
+  const url = path.startsWith('http') ? path : cfg.client_api + path;
+  let token = await accessToken();
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch(url, {
+      method,
+      signal,
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'HILP-Version': VERSION,
+        Accept: 'application/json',
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)),
+      cache: 'no-store',
+    });
+    if (r.status === 401 && attempt === 0) { token = await accessToken(token); continue; }
+    if (r.status === 401) { await kv.del('tokens'); throw new SignedOut(); }
+    const text = await r.text();
+    const data = text ? JSON.parse(text) : null;
+    if (!r.ok) throw new ApiError(r.status, data && data.code, data && (data.detail || data.title));
+    return { status: r.status, data };
+  }
+}
+
+export const get = (p, o) => call('GET', p, undefined, o).then((r) => r.data);
+
+export async function signOut() {
+  const id = await kv.get('identity');
+  try { if (id) await call('DELETE', '/devices/' + encodeURIComponent(id.device_id)); } catch { /* signed out locally anyway */ }
+  await wipe();
+}

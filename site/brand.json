@@ -1,0 +1,14 @@
+{
+  "name": "Wavio",
+  "daemon": "hilpd",
+  "versionHeader": "HILP-Version",
+  "protocolVersion": "2027-01",
+  "description": "The open protocol and inbox for humans in the loop. Agents ask, you answer in a tap, and what moves money is signed with Face ID.",
+  "siteUrl": "https://wavio.dev",
+  "repoUrl": "https://github.com/JLD2015/wavio",
+  "specUrl": "spec/",
+  "deployUrl": "https://github.com/JLD2015/wavio/blob/main/docs/deploy.md",
+  "waitlistUrl": "/api/waitlist",
+  "year": "2026",
+  "licenseUrl": "https://github.com/JLD2015/wavio/blob/main/LICENSE"
+}

@@ -1,0 +1,40 @@
+# HILP: the Inbox server and Caddy for TLS, serving the PWA at /app/.
+# Copy .env.example to .env, set HILP_HOST, then: docker compose up -d
+name: hilp
+
+services:
+  hilpd:
+    build: .
+    image: hilp:local
+    restart: unless-stopped
+    environment:
+      HILP_PUBLIC_URL: https://${HILP_HOST:?set HILP_HOST in .env}
+      HILP_ALLOW_PRIVATE_NETWORKS: ${HILP_ALLOW_PRIVATE_NETWORKS:-0}
+    volumes:
+      - hilp-data:/data
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/hilpd", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [hilpd]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      HILP_HOST: ${HILP_HOST}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/pwa:/srv/app:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  hilp-data:
+  caddy-data:
+  caddy-config:

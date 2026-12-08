@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{name}}: agents ask, you decide</title>
+<meta name="description" content="{{description}}">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="{{name}}: agents ask, you decide">
+<meta property="og:description" content="{{description}}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{siteUrl}}">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Icons, drawn once and reused. The same set the app uses. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mark" viewBox="0 0 48 48"><path d="M38.1 18.87A15 15 0 1 1 29.13 9.9" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"/><circle class="mark-dot" cx="34.61" cy="13.39" r="3.7"/></symbol>
+    <g id="stroke" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"></g>
+    <symbol id="i-question" viewBox="0 0 24 24"><path d="M9 9.2a3.1 3.1 0 1 1 4.6 2.7c-.9.5-1.6 1.2-1.6 2.3v.3M12 17.9v.1"/></symbol>
+    <symbol id="i-approval" viewBox="0 0 24 24"><path d="M12 3.5 5.5 6v5.6c0 4 2.7 7.2 6.5 8.9 3.8-1.7 6.5-4.9 6.5-8.9V6L12 3.5ZM9 12l2.2 2.2L15.2 10"/></symbol>
+    <symbol id="i-request" viewBox="0 0 24 24"><path d="M12 4.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4ZM5.5 19.5c.8-3.3 3.4-5 6.5-5s5.7 1.7 6.5 5"/></symbol>
+    <symbol id="i-notice" viewBox="0 0 24 24"><path d="M12 11v6M12 7.4v.1"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 6v7.5M12 17.5v.1"/></symbol>
+    <symbol id="i-faceid" viewBox="0 0 24 24"><path d="M4 8.5V7a3 3 0 0 1 3-3h1.5M15.5 4H17a3 3 0 0 1 3 3v1.5M20 15.5V17a3 3 0 0 1-3 3h-1.5M8.5 20H7a3 3 0 0 1-3-3v-1.5M9 9.5V11M15 9.5V11M12 9.5v3.2h-.8M9 15c.8.8 1.8 1.2 3 1.2s2.2-.4 3-1.2"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5.5 12.5 10 17l8.5-9.5"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 4c.6 4.2 3.8 7.4 8 8-4.2.6-7.4 3.8-8 8-.6-4.2-3.8-7.4-8-8 4.2-.6 7.4-3.8 8-8Z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 11h10a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 17 19H7a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 7 11ZM8.5 11V8.5a3.5 3.5 0 0 1 7 0V11"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 24 24"><path d="M10 7 5 12l5 5M5 12h9a5 5 0 0 1 5 5v1"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7Z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 13.5 6.6 6.3A2 2 0 0 1 8.5 5h7a2 2 0 0 1 1.9 1.3L20 13.5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3.5ZM4 13.5h4.2a1 1 0 0 1 .9.6 3.2 3.2 0 0 0 5.8 0 1 1 0 0 1 .9-.6H20"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM12 7.5V12l3 2"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4.5 8h8.5M19 8h.5M4.5 16h.5M11 16h8.5M16 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM8 13.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/></symbol>
+    <symbol id="i-agent" viewBox="0 0 24 24"><path d="M7 8.5h10a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 16v-5A2.5 2.5 0 0 1 7 8.5ZM12 8.5V5.2M9.5 13v1.2M14.5 13v1.2"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><path d="M6 4.5h12a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 6 4.5ZM6 13h12a1.5 1.5 0 0 1 1.5 1.5V18a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18v-3.5A1.5 1.5 0 0 1 6 13ZM8 7.7v.1M8 16.2v.1"/></symbol>
+    <symbol id="i-device" viewBox="0 0 24 24"><path d="M8.5 3.5h7a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2ZM11 17.5h2"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-seal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="M8 12.4l2.7 2.7 5.3-6" stroke="#fff" stroke-width="2.1"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 2.2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.2-3.4-1.2-.5-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.500 9.500 0 0 1 5 0c1.900-1.300 2.700-1 2.700-1 .6 1.400.2 2.400.1 2.700.6.700 1 1.600 1 2.700 0 3.900-2.300 4.700-4.600 5 .4.300.7.900.7 1.900v2.800c0 .3.2.6.7.5A10 10 0 0 0 12 2.200Z"/></symbol>
+  </defs>
+</svg>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" id="nav">
+  <div class="nav-in">
+    <a class="brand" href="#top" aria-label="{{name}} home"><svg class="mark"><use href="#i-mark"/></svg><span>{{name}}</span></a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#approvals">Approvals</a>
+      <a href="#protocol">Protocol</a>
+      <a href="{{specUrl}}">Specification</a>
+      <a href="{{repoUrl}}">GitHub</a>
+      <a class="go" href="#run">Get started <span class="arr">→</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ============ Hero: the page asks you, the way an agent would ============ -->
+<section class="hero wrap" id="top">
+  <div class="ask" id="ask" data-state="ask" aria-live="polite">
+    <div class="ask-view" data-view="ask">
+      <p class="ask-from"><i aria-hidden="true">OF</i><span><b>Otto</b>, your finance agent, is asking</span></p>
+      <h1 class="huge">Pay Northgrid Energy $18,420.55 <span>for November?</span></h1>
+      <dl class="facts">
+        <div><dt>Otto recommends</dt><dd>Approve</dd></div>
+        <div><dt>Because</dt><dd>The invoice matches the meters</dd></div>
+        <div><dt>Answer by</dt><dd>17:00 today</dd></div>
+      </dl>
+      <div class="acts">
+        <button class="btn" type="button" data-answer="signed"><svg class="i"><use href="#i-faceid"/></svg>Approve with Face ID</button>
+        <button class="quiet" type="button" data-answer="back">Ask back</button>
+        <button class="quiet" type="button" data-answer="later">Later</button>
+        <button class="quiet" type="button" data-answer="declined">Decline</button>
+      </div>
+    </div>
+    <div class="scan" aria-hidden="true"><svg class="i"><use href="#i-faceid"/></svg>Face ID</div>
+    <div class="ask-view" data-view="signed">
+      <svg class="loop" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="17" pathLength="1" transform="rotate(-90 24 24)"/><path d="M16.5 24.6l5.2 5.2 10-11.2" pathLength="1"/></svg>
+      <p class="huge">Signed. <span>Otto has its answer, and proof that it was you.</span></p>
+      <button class="quiet again" type="button" data-answer="ask">Ask me again</button>
+    </div>
+    <div class="ask-view" data-view="back">
+      <p class="huge">Asked back. <span>Otto answers on the same card, and the question waits for you.</span></p>
+      <button class="quiet again" type="button" data-answer="ask">Ask me again</button>
+    </div>
+    <div class="ask-view" data-view="later">
+      <p class="huge">Later. <span>It will be back before 17:00, when the answer stops being useful.</span></p>
+      <button class="quiet again" type="button" data-answer="ask">Ask me again</button>
+    </div>
+    <div class="ask-view" data-view="declined">
+      <p class="huge">Declined. <span>Otto pays nothing, and knows it was you who said no.</span></p>
+      <button class="quiet again" type="button" data-answer="ask">Ask me again</button>
+    </div>
+  </div>
+  <div class="hero-foot">
+    <p><strong>Agents ask. You decide.</strong> {{name}} is the inbox where your AI agents ask for answers and approvals. One tap to answer. Face&nbsp;ID to sign what moves money.</p>
+    <span>Open protocol · Open source · Self-hostable</span>
+  </div>
+</section>
+
+<!-- ============ Agents ask. You decide. ============ -->
+<section class="section">
+  <div class="wrap two">
+    <div>
+      <h2 class="big reveal">Agents ask. <span>You decide.</span></h2>
+      <p class="body-l reveal">Chat was built for people talking to people. When an agent asks there, the question sinks under the chatter, anyone can type “approved”, and nothing proves who said yes to what. Your agents deserve a better place to ask. So do you.</p>
+    </div>
+    <div class="reveal"><div class="phone flat" id="demo" data-state="ask">
+      <div class="screen">
+        <div class="p-status"><span>9:41</span><i class="island"></i><span class="p-sig"><i></i><i></i><i></i></span></div>
+        <div class="p-pad">
+          <div class="p-back"><svg class="i"><use href="#i-back"/></svg>Inbox</div>
+          <div class="p-agent"><span class="p-av gold">OF</span><div><strong>Otto (finance)</strong><div><svg class="i seal"><use href="#i-seal"/></svg><a>fernhill.example</a> · finance/payments</div></div></div>
+          <div class="p-kind approval"><svg class="i"><use href="#i-approval"/></svg>Approval<span class="p-chip"><svg class="i"><use href="#i-faceid"/></svg>Face ID</span></div>
+          <div class="p-h1">Pay Northgrid Energy $18,420.55 for November?</div>
+          <div class="p-sub">Expires in 5 hours</div>
+          <div class="p-action">
+            <div class="p-action-h"><span class="p-tile soft"><svg class="i"><use href="#i-approval"/></svg></span><div><small>What you are approving</small><strong>Payment</strong></div></div>
+            <dl>
+              <div><dt>From</dt><dd>Operating ••4471</dd></div>
+              <div><dt>To</dt><dd>Northgrid Energy</dd></div>
+              <div><dt>Amount</dt><dd>USD 18,420.55</dd></div>
+              <div><dt>Reference</dt><dd>INV-2026-11-0931</dd></div>
+            </dl>
+            <div class="p-digest"><svg class="i"><use href="#i-lock"/></svg>Your signature covers exactly this · <code>j7_NqK5I…</code></div>
+          </div>
+          <div class="p-recbox"><small><svg class="i"><use href="#i-sparkle"/></svg>Otto recommends</small><strong>Approve</strong><p>The invoice is complete and the amount matches the meters.</p></div>
+        </div>
+        <div class="p-bar">
+          <button class="p-primary" id="demo-btn" type="button"><svg class="i"><use href="#i-faceid"/></svg>Approve with Face ID</button>
+          <div class="p-minor"><span><svg class="i"><use href="#i-reply"/></svg>Ask back</span><span><svg class="i"><use href="#i-moon"/></svg>Later</span><span><svg class="i"><use href="#i-x"/></svg>Decline</span></div>
+        </div>
+        <div class="p-over" aria-live="polite">
+          <div class="p-face"><svg class="i"><use href="#i-faceid"/></svg></div>
+          <div class="p-done"><svg viewBox="0 0 48 48" class="p-ok"><circle cx="24" cy="24" r="19" pathLength="1"/><path d="M15.500 24.800l5.800 5.800 11.200-12.600" pathLength="1"/></svg><strong>Signed and sent</strong><span>Otto pays at its next run</span></div>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ How it works ============ -->
+<section class="section tight" id="how">
+  <div class="wrap">
+    <div class="rule reveal"><span class="label">How it works</span><h2 class="mid">Ask. Answer. <span>Carry on.</span></h2></div>
+    <div class="cols">
+      <div class="reveal"><span class="label">01</span><h3>Your agent asks</h3><p>One HTTPS request with the question, what it knows, what it recommends and when the answer stops being useful.</p></div>
+      <div class="reveal"><span class="label">02</span><h3>You answer in a tap</h3><p>It reaches your phone when it should, with the recommended answer first. Approvals ask for Face&nbsp;ID.</p></div>
+      <div class="reveal"><span class="label">03</span><h3>The agent carries on</h3><p>It reads your answer, checks the signature, does the work and tells you what it did. The loop closes on the same card.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Five kinds of ask ============ -->
+<section class="section tight" id="kinds">
+  <div class="wrap">
+    <div class="rule reveal"><span class="label">Five kinds of ask</span><h2 class="mid">Everything an agent needs <span>from a person.</span></h2></div>
+    <div class="rows">
+      <div class="row reveal" style="--k:var(--question)"><h3><i></i>Question</h3><p>A choice, a number, a date or a few words. Always with a recommended answer, so “OK” is a complete reply.</p><q>What rent should we offer for Unit 4?</q></div>
+      <div class="row reveal" style="--k:var(--approval)"><h3><i></i>Approval</h3><p>A yes to one exact action, signed with Face&nbsp;ID or a passkey. For money, security and anything that can’t be undone.</p><q>Pay Northgrid Energy $18,420.55?</q></div>
+      <div class="row reveal" style="--k:var(--request)"><h3><i></i>Request</h3><p>Something only a person can do. Mark it done, and the agent checks for itself.</p><q>Replace the battery in the front-door sensor</q></div>
+      <div class="row reveal" style="--k:var(--notice)"><h3><i></i>Notice</h3><p>Worth knowing, nothing to do. Quiet by design, and easy to find later.</p><q>The November close is booked</q></div>
+      <div class="row reveal" style="--k:var(--alert)"><h3><i></i>Alert</h3><p>Something is wrong now. The only kind that may break your quiet hours, and only if you allow it.</p><q>The storefront is down</q></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Approvals ============ -->
+<section class="section black" id="approvals">
+  <div class="wrap two">
+    <div class="reveal"><div class="phone dark solo" aria-hidden="true">
+        <div class="screen">
+          <div class="p-status"><span>9:41</span><i class="island"></i><span class="p-sig"><i></i><i></i><i></i></span></div>
+          <div class="p-pad">
+            <div class="p-back"><svg class="i"><use href="#i-back"/></svg>History</div>
+            <div class="p-agent"><span class="p-av gold">OF</span><div><strong>Otto (finance)</strong><div><svg class="i seal"><use href="#i-seal"/></svg><a>fernhill.example</a> · finance/payments</div></div></div>
+            <div class="p-kind approval"><svg class="i"><use href="#i-approval"/></svg>Approval<span class="p-chip ok"><svg class="i"><use href="#i-check"/></svg>Done</span></div>
+            <div class="p-h1">Pay Northgrid Energy $18,420.55 for November?</div>
+            <div class="p-action">
+              <dl>
+                <div><dt>To</dt><dd>Northgrid Energy</dd></div>
+                <div><dt>Amount</dt><dd>USD 18,420.55</dd></div>
+                <div><dt>Reference</dt><dd>INV-2026-11-0931</dd></div>
+              </dl>
+              <div class="p-digest"><svg class="i"><use href="#i-lock"/></svg>Your signature covers exactly this · <code>j7_NqK5I…</code></div>
+            </div>
+            <div class="p-label">What happened</div>
+            <ul class="p-log">
+              <li><i><svg class="i"><use href="#i-check"/></svg></i><div><small>You answered</small><strong>Approve</strong><small>8 Dec, 10:06 · iPhone</small><span><svg class="i"><use href="#i-lock"/></svg>Signed with a passkey</span></div></li>
+              <li><i><svg class="i"><use href="#i-check"/></svg></i><div><small>What Otto did</small><strong>Paid $18,420.55 to Northgrid Energy at 07:31.</strong></div></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <p class="label reveal">Approvals</p>
+      <h2 class="big reveal" style="margin-top:18px">A yes that <span>can be proven.</span></h2>
+      <p class="body-l reveal" style="margin-top:30px">In chat, “approved” is just text. Here, an approval is a signature from your own device over one exact action, and the agent can check it before it moves a cent.</p>
+      <ol class="proofs">
+        <li class="reveal"><span class="label">01</span><div><h3>Bound to one action</h3><p>You sign a digest of the payee, the amount and the reference. Change any of them and the signature no longer fits.</p></div></li>
+        <li class="reveal"><span class="label">02</span><div><h3>Signed on your device</h3><p>A passkey unlocked by Face&nbsp;ID or your fingerprint. The key never leaves your phone.</p></div></li>
+        <li class="reveal"><span class="label">03</span><div><h3>Used once, then gone</h3><p>Every approval has an expiry and works a single time. Yesterday’s yes can’t pay today’s invoice.</p></div></li>
+        <li class="reveal"><span class="label">04</span><div><h3>Never from a test</h3><p>Dry runs wear a TEST badge, and the mode is part of what you sign. A test answer can never authorise the real thing.</p></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Attention ============ -->
+<section class="section" id="calm">
+  <div class="wrap night">
+    <h2 class="big reveal">Loud when it matters. <span>Silent when it doesn’t.</span></h2>
+    <div class="lock reveal" aria-hidden="true">
+      <div class="lock-time">07:00</div>
+      <div class="lock-date">Tuesday, 8 December</div>
+      <div class="notif"><i><svg class="mark"><use href="#i-mark"/></svg></i><div><b>Otto (finance)<span>held since 03:12</span></b>Pay Northgrid Energy $18,420.55 for November?<br><small>Otto recommends: Approve</small></div></div>
+    </div>
+    <p class="body-l reveal">Three in the morning is not an emergency. Asks wait until you are up, and your settings decide what may wake you, not the agent’s sense of urgency.</p>
+    <ul class="quad">
+      <li class="reveal"><h3>The answer comes with the question</h3><p>Every question arrives with what your agent would do, and why. Agree in one tap, or say something else.</p></li>
+      <li class="reveal"><h3>Answer once, for good</h3><p>Turn an answer into a standing rule, and the agent stops asking.</p></li>
+      <li class="reveal"><h3>You see who said what</h3><p>Text from emails and web pages is shown as a quotation, never as the agent’s own voice.</p></li>
+      <li class="reveal"><h3>One card, not five</h3><p>When two agents ask the same thing, you see it once. Both get your answer.</p></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ Protocol ============ -->
+<section class="section tight" id="protocol">
+  <div class="wrap">
+    <div class="rule reveal"><span class="label">Open protocol</span><span></span></div>
+    <div class="proto">
+      <div>
+        <h2 class="big reveal">A protocol,<br><span>not a platform.</span></h2>
+        <p class="body-l reveal">{{name}} is a small, open specification over HTTPS and JSON. Like email, the parts are replaceable: any agent can talk to any server, and any app can read any inbox.</p>
+        <p class="reveal"><a class="more" href="{{specUrl}}">Read the specification <span class="arr">→</span></a></p>
+      </div>
+      <div class="listing reveal" id="code">
+        <div class="tabs" role="tablist"><button role="tab" aria-selected="true" aria-controls="tab-ask" id="t-ask">The agent asks</button><button role="tab" aria-selected="false" aria-controls="tab-answer" id="t-answer">The agent reads the answer</button></div>
+<pre id="tab-ask" role="tabpanel" aria-labelledby="t-ask"><code><span class="c-c"># One request. Retry it safely: the id makes it idempotent.</span>
+curl -X PUT https://inbox.example/agent/v1/asks/01JF3Q8Z… \
+  -H <span class="c-s">"Authorization: Bearer $TOKEN"</span> \
+  -H <span class="c-s">"{{versionHeader}}: {{protocolVersion}}"</span> \
+  -d <span class="c-s">'</span>{
+    <span class="c-p">"agent"</span>: <span class="c-s">"otto.finance@fernhill.example"</span>,
+    <span class="c-p">"principal"</span>: <span class="c-s">"you@fernhill.example"</span>,
+    <span class="c-p">"kind"</span>: <span class="c-s">"approval"</span>,
+    <span class="c-p">"title"</span>: <span class="c-s">"Pay Northgrid Energy $18,420.55 for November?"</span>,
+    <span class="c-p">"facts"</span>: [{ <span class="c-p">"text"</span>: <span class="c-s">"The invoice matches the meter readings"</span>,
+                <span class="c-p">"source"</span>: <span class="c-s">"Invoice INV-2026-11-0931"</span> }],
+    <span class="c-p">"recommendation"</span>: { <span class="c-p">"option"</span>: <span class="c-s">"approve"</span>,
+                        <span class="c-p">"reason"</span>: <span class="c-s">"Complete, and due on the 15th"</span> },
+    <span class="c-p">"action"</span>: { <span class="c-p">"type"</span>: <span class="c-s">"bank.payment"</span>,
+                <span class="c-p">"params"</span>: { <span class="c-p">"to"</span>: <span class="c-s">"Northgrid Energy"</span>,
+                            <span class="c-p">"amount"</span>: <span class="c-s">"18420.55 USD"</span> },
+                <span class="c-p">"digest"</span>: <span class="c-s">"sha-256=j7_NqK5I…"</span> },
+    <span class="c-p">"assurance"</span>: <span class="c-s">"A2"</span>,
+    <span class="c-p">"expires"</span>: <span class="c-s">"2026-12-08T17:00:00Z"</span>
+  }<span class="c-s">'</span></code></pre>
+<pre id="tab-answer" role="tabpanel" aria-labelledby="t-answer" hidden><code><span class="c-c"># At the start of the next run: everything since last time.</span>
+curl https://inbox.example/agent/v1/changes?since=1868 \
+  -H <span class="c-s">"Authorization: Bearer $TOKEN"</span>
+
+{
+  <span class="c-p">"cursor"</span>: <span class="c-s">"1871"</span>,
+  <span class="c-p">"events"</span>: [{
+    <span class="c-p">"type"</span>: <span class="c-s">"response"</span>,
+    <span class="c-p">"ask"</span>: <span class="c-s">"01JF3Q8Z…"</span>,
+    <span class="c-p">"state"</span>: <span class="c-s">"answered"</span>,
+    <span class="c-p">"body"</span>: {
+      <span class="c-p">"value"</span>: { <span class="c-p">"option"</span>: <span class="c-s">"approve"</span> },
+      <span class="c-p">"by"</span>: <span class="c-s">"you@fernhill.example"</span>,
+      <span class="c-p">"assurance"</span>: <span class="c-s">"A2"</span>,
+      <span class="c-p">"proof"</span>: { <span class="c-p">"type"</span>: <span class="c-s">"webauthn"</span>,
+                 <span class="c-p">"signature"</span>: <span class="c-s">"MEUCIQDx…"</span> }
+    }
+  }]
+}
+
+<span class="c-c"># Verify the signature against the live action. Then act.</span></code></pre>
+      </div>
+    </div>
+    <div class="cols low" style="margin-top:clamp(64px,8vw,110px)">
+      <div class="reveal"><span class="label">Any agent</span><h3>If it can make an HTTPS request, it can ask.</h3><p>No SDK, and no socket to keep open. Built for agents that run on a schedule.</p></div>
+      <div class="reveal"><span class="label">Any server</span><h3>Run ours, or write your own from the spec.</h3><p>Your questions and answers stay where you put them.</p></div>
+      <div class="reveal"><span class="label">Any app</span><h3>Ours installs from the browser, with no app store.</h3><p>The client API is open to yours. A Claude connector is coming soon.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ The standard ============ -->
+<section class="section tight" id="standard">
+  <div class="wrap">
+    <div class="rule reveal"><span class="label">The standard · {{protocolVersion}}</span><h2 class="mid">Published in full. <span>Free to implement.</span></h2></div>
+    <div class="rows">
+      <a class="row reveal" href="{{specUrl}}"><h3>Overview</h3><p>Versions, identifiers, times, errors and the states every Ask moves through.</p><span class="arr">→</span></a>
+      <a class="row reveal" href="{{specUrl}}agent-api.html"><h3>Agent API</h3><p>How an agent asks, reads answers, checks a signed approval and closes the loop.</p><span class="arr">→</span></a>
+      <a class="row reveal" href="{{specUrl}}client-api.html"><h3>Client API</h3><p>How an app signs in, syncs an inbox, answers, and signs with a passkey.</p><span class="arr">→</span></a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Run it ============ -->
+<section class="section tight" id="run">
+  <div class="wrap">
+    <div class="rule reveal"><span class="label">Two ways to run it</span><h2 class="mid">Yours to host. <span>Or ours to run.</span></h2></div>
+    <div class="ways">
+      <article class="way reveal">
+        <p class="label">Self-hosted</p>
+        <h3>Free and open source</h3>
+        <p>One small server with a SQLite file. It runs happily on the box you already have.</p>
+        <div class="term"><button class="copy" type="button" data-copy="git clone {{repoUrl}}&#10;cp .env.example .env&#10;docker compose up -d">Copy</button>
+<pre><code><span class="c-d">$</span> git clone {{repoUrl}}
+<span class="c-d">$</span> cp .env.example .env
+<span class="c-d">$</span> docker compose up -d</code></pre></div>
+        <ul class="ticks"><li>Your questions and answers stay on your server</li><li>Passkeys and push notifications built in</li><li>The app is served from your own domain</li></ul>
+        <a class="more" href="{{deployUrl}}">Read the deploy guide <span class="arr">→</span></a>
+      </article>
+      <article class="way reveal" id="cloud">
+        <p class="label">Cloud <span class="badge">Coming soon</span></p>
+        <h3>We run it for you</h3>
+        <p>An inbox in a minute, with nothing to install, patch or back up.</p>
+        <ul class="ticks"><li>The same app and the same open protocol</li><li>Updates, backups and delivery looked after</li><li>Leave for your own server whenever you like</li></ul>
+        <form class="waitlist" id="waitlist" action="{{waitlistUrl}}" method="post" novalidate>
+          <label class="sr" for="wl-email">Your email address</label>
+          <input id="wl-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required maxlength="254">
+          <input class="sr" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <button class="more" type="submit">Join the waitlist <span class="arr">→</span></button>
+          <p class="wl-note" role="status" aria-live="polite">One email when it opens. Nothing else.</p>
+        </form>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="section tight" id="faq">
+  <div class="wrap">
+    <div class="rule reveal"><span class="label">Questions</span><h2 class="mid">Questions, <span>answered.</span></h2></div>
+    <div class="faq reveal">
+      <details><summary>Do I need to install an app from a store?</summary><p>No. The app is a web app that installs to your home screen from the browser, on iPhone, Android and desktop. It works offline, sends push notifications and uses the passkeys already on your device.</p></details>
+      <details><summary>Which agents can use it?</summary><p>Any agent that can make an HTTPS request. It is designed for agents that run on a schedule: they ask in one run and read the answer at the start of the next, so nothing has to stay connected. Agents that stay running can wait for an answer too.</p></details>
+      <details><summary>How does an agent know an approval is real?</summary><p>Your device signs a digest of the exact action with a passkey, unlocked by Face ID or your fingerprint. The server checks the signature, and the agent can check it again against your public key before it acts, so trust never rests on the server alone.</p></details>
+      <details><summary>What happens when an agent asks at 3 in the morning?</summary><p>It waits. Asks are held until your quiet hours end, and only what your own settings call critical is allowed through.</p></details>
+      <details><summary>Does it bridge to Slack or email?</summary><p>No, on purpose. An answer is only as strong as the weakest path it can arrive by, so there is one path: from the agent, to your server, to your app.</p></details>
+      <details><summary>Is the protocol really open?</summary><p>Yes. The specification covers both sides: how agents ask and how apps answer. You can build your own server or your own app, and each will work with everyone else’s.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Closing: one more question ============ -->
+<section class="closing wrap">
+  <svg class="mark close-mark reveal"><use href="#i-mark"/></svg>
+  <h2 class="huge reveal">Let them run. <span>Stay in charge.</span></h2>
+  <div class="acts reveal">
+    <a class="btn" href="#run">Get started</a>
+    <a class="quiet" href="{{specUrl}}">Read the specification</a>
+    <a class="quiet" href="{{repoUrl}}">GitHub</a>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <a class="brand" href="#top"><svg class="mark"><use href="#i-mark"/></svg><span>{{name}}</span></a>
+    <nav aria-label="Footer">
+      <a href="{{specUrl}}">Specification</a>
+      <a href="{{deployUrl}}">Deploy guide</a>
+      <a href="{{repoUrl}}">GitHub</a>
+      <a href="{{licenseUrl}}">Licence</a>
+      <a href="#cloud">Cloud</a>
+    </nav>
+    <p>© {{year}} {{name}}. An open protocol for humans in the loop. Open source under the AGPL.</p>
+  </div>
+</footer>
+
+<script src="app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+# Decisions for the reference server (version 2027-01)
+
+The protocol's design left some questions open. Building the server needed an answer to
+each. Each can be revisited while the protocol is a draft.
+
+## From the design's open questions
+
+| Question | Taken | Why |
+| --- | --- | --- |
+| Build our own Inbox server, or adopt a product | **Build it** (this repository) | The design's recommendation: the core is small, and owning the reference is what makes it a protocol |
+| A2 biometric signatures for money from version 1 | **Yes.** Approvals default to `assurance: A2`; the server refuses an unsigned "approve" | The design's recommendation: what moves money should be signed by the person, not by a session |
+| End-to-end encryption in version 1 | **No.** The server can read Asks; push never carries content; `ext` and `critical` let an encryption extension be added later without breaking anything | The design's recommendation, since the person hosts their own server |
+| Passkeys | **Yes, from version 1, in the PWA** (a PWA, not native apps). Each device registers a passkey bound to the server's own host (`rp.id`), user verification required. An A2 approval is a WebAuthn assertion whose challenge is the SHA-256 of the canonical response payload, so it signs that exact answer. Sign-in stays a password plus an optional authenticator code (TOTP), on the server's own page; passkey sign-in can follow | A passkey is the only hardware-backed, biometric signing key a web page can use, and binding the challenge to the payload gives the same guarantee as a native device key |
+| Native or cross-platform apps | **A PWA** (no app store review stands between a fix and the people using it), served by the same compose stack at `/app/`. The native device-key path (`device-key` proofs, `gateway` pushers) stays in the protocol for anyone else's native apps, but the reference stack runs no push gateway | No app store review; one code base for iPhone, Android and desktop |
+| Publish openly | **Yes.** The protocol is HILP; the server, the app and the hosted service are Wavio. The code is under the AGPL | An open protocol needs an open reference |
+
+## Choices the design did not settle
+
+- **Go and SQLite.** One static binary, no runtime, a 9 MB image; one database file, so a
+  backup is one file (`hilpd backup`). One person's inbox is a tiny workload for SQLite in
+  WAL mode. Postgres can be added behind the same queries if a hosted, many-user server is
+  ever wanted.
+- **The compose stack** is two containers: `hilpd` and Caddy, which gets the TLS certificate
+  and serves the PWA's files at `/app/`. No Apple or Google credentials are needed: `hilpd`
+  sends Web Push (RFC 8030, encrypted per RFC 8291, VAPID per RFC 8292) to whatever push
+  service the browser chose, with a VAPID key it makes on first start.
+- **The PWA's origin is the server's origin.** Its client id is `https://<host>/app/client.json`
+  (served by `hilpd`, so it always names this host), passkeys use `rp.id` = the host, and the
+  server accepts WebAuthn `clientDataJSON.origin` only when it equals the server's own origin.
+  A PWA served from elsewhere would need its own origin listed; not supported in version 1.
+- **Attestation is not checked.** Passkeys are registered with `attestation: "none"`; the
+  server trusts the key because the signed-in device registered it, and later devices are
+  vouched for as before. Synced passkeys (iCloud Keychain, Google Password Manager) are
+  welcome: a new device that already holds an active passkey verifies itself with it
+  (`device/verify-self`).
+- **Revoking a device revokes the passkeys registered from it**, wherever they have synced
+  to: a lost phone's passkey may be in the same iCloud or Google account as the thief's copy.
+  A device that verified itself with that synced passkey then registers its own. Passkeys
+  can also be revoked one by one (`DELETE /client/v1/passkeys/{id}`).
+- **Web Push carries no content**, like the native design: the event, the Ask id, the urgency
+  and the open count, and only with `lock_screen: "title"` the Ask's title (never when a fact
+  is `sensitive`). `sync` events are not pushed to browsers: iOS and Chrome require every push
+  to show a notification, so a silent push is impossible; the PWA syncs when opened.
+- **The offline alert needs the PWA to be opened.** A closed PWA can't run in the background
+  on iOS, so it can't notice it hasn't synced for `offline_alert_hours`; it warns when next
+  opened. The server could push such an alert in future, since it knows when a device last
+  synced.
+- **Agents authenticate with bearer tokens** issued by the operator (`hilpd agent add`).
+  RFC 9421 signatures between servers (federation) wait until an agent of another operator
+  needs to ask.
+- **API paths** are versioned (`/agent/v1`, `/client/v1`) and found through discovery, rather
+  than the bare `/asks` of the design's sketch.
+- **Devices are trusted on first use, then vouched for.** A principal's first device is
+  verified when it enrolls its key; every later device must be verified by a signature from
+  an existing one (or by the operator, `hilpd device verify`). A device that isn't verified
+  can't read the inbox, so a stolen password alone doesn't reveal it.
+- **"Delivered" means released to the apps and pushed**, not confirmed on a screen; `seen`
+  is the app's report that the person opened it.
+- **Held Asks are invisible** to apps until quiet hours end or `not_before` passes (nothing
+  arrives at once at night), except urgencies the person lets break through
+  (default: `critical`).
+- **Reminders** come every `reminder_hours` (default 24) outside quiet hours; after
+  `escalate_after` (default 5), a `low` Ask becomes `normal`. They never create a second
+  Ask.
+- **Delegation** of an answer to another person is refused with `422 unsupported` in this
+  version; it needs a second principal to be useful.
+- **Webhooks to agents** (`reply_to_agent` in the design) are not sent: agents sync, and an
+  agent that stays running can long-poll `changes`.
+- **Attachments** (formal reports as documents) are not in this version; `detail` holds up to
+  20,000 characters of text. A document extension is the next step before the reports move.
+- **Defaults** are: time zone Africa/Johannesburg, quiet hours
+  23:00 to 07:00, only critical breaks through, 10 Asks a day per agent, the app's offline
+  alert after 6 hours.

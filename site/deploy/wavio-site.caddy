@@ -1,0 +1,29 @@
+# The website. Save as /etc/caddy/wavio-site.caddy and add
+# "import /etc/caddy/wavio-site.caddy" to /etc/caddy/Caddyfile.
+# The built pages (site/dist) live in /srv/wavio-site.
+www.wavio.dev {
+	redir https://wavio.dev{uri} permanent
+}
+
+wavio.dev {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=31536000"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	}
+
+	handle /api/waitlist {
+		reverse_proxy 127.0.0.1:8788
+	}
+
+	handle {
+		root * /srv/wavio-site
+		@fonts path /fonts/*
+		header @fonts Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} {path}/index.html {path}.html
+		file_server
+	}
+}
