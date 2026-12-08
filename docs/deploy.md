@@ -22,8 +22,18 @@ curl https://inbox.fernhill.example/.well-known/hilp
 
 ## 3. Add yourself and your agents
 
+The first account needs no terminal. While the server has no account, `hilpd serve` logs a
+one-time setup link (`docker compose logs hilpd`, or `journalctl -u hilpd` on a host
+install). Open it on your phone, choose your address and password, then open Wavio, sign in
+and turn on Face ID. A link works once, for 30 minutes, and a first-account link stops
+working as soon as any account exists. For a fresh link, or for anyone later, the operator
+runs `hilpd setup-link [address]`: with an address it creates that account, or sets a new
+password if it exists.
+
 ```sh
-docker compose exec hilpd hilpd principal add sam@fernhill.example "Sam"
+docker compose exec hilpd hilpd setup-link                        # the first account, from a phone
+docker compose exec hilpd hilpd setup-link otto@fernhill.example  # another account, or a new password
+docker compose exec hilpd hilpd principal add sam@fernhill.example "Sam"   # or from the terminal
 docker compose exec hilpd hilpd principal totp sam@fernhill.example on    # recommended
 docker compose exec hilpd hilpd agent add otto.server@fernhill.example sam@fernhill.example "Otto (servers)"
 ```
@@ -97,5 +107,5 @@ sudo systemctl reload caddy
 ```
 
 Admin commands run as the `hilp` user with the same environment (the env file has comment lines, so source it rather than passing it through `xargs`):
-`sudo -u hilp sh -c 'set -a; . /etc/hilp/hilpd.env; exec hilpd principal add you@example.com "Your Name"'` (add `ssh -t` when run remotely, so the password prompt gets a terminal).
+`sudo -u hilp sh -c 'set -a; . /etc/hilp/hilpd.env; exec hilpd setup-link you@example.com'` prints a one-time link to open on your phone, so no password is typed into a terminal (`principal add` still works, with `ssh -t` when run remotely).
 Back up `/var/lib/hilp` (use `hilpd backup` for a consistent copy) with the host's restic job.

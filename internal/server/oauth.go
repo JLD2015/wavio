@@ -468,7 +468,26 @@ var pageTmpl = template.Must(template.New("page").Parse(`<!DOCTYPE html>
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Sign in to Wavio</title>
 <style>
-:root{--bg:#f2f2f7;--surface:#fff;--ink:#000;--ink2:#6c6c70;--ink3:#a1a1a6;--fill:rgba(118,118,128,.18);--accent:#007aff;--bad:#ff3b30;--badbg:rgba(255,59,48,.1);--shadow:0 1px 2px rgba(0,0,0,.04);color-scheme:light dark}
+` + pageCSS + `</style></head><body><main>
+<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 24A9 9 0 0 1 24 24A9 9 0 0 0 42 24" fill="none" stroke="currentColor" stroke-width="6.4" stroke-linecap="round"/><circle cx="33" cy="24" r="3.6" fill="#0a84ff"/></svg>
+{{if .Error}}<p class="err">{{.Error}}</p>{{end}}
+{{if .App}}
+{{if .Own}}<h1>Sign in to Wavio</h1>
+<p>Your inbox on <strong>{{.Host}}</strong>.</p>{{else}}<h1>Sign in to your inbox</h1>
+<p><strong>{{.App}}</strong> wants to read and answer what your agents ask you, on this server.<br><code>{{.ClientID}}</code></p>{{end}}
+<form method="post" action="/oauth/authorize" autocomplete="on">
+{{range $k, $v := .Hidden}}<input type="hidden" name="{{$k}}" value="{{$v}}">{{end}}
+<label for="a">Address</label><input id="a" name="address" type="email" autocomplete="username" value="{{.Address}}" required>
+<label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required>
+<details{{if .Error}} open{{end}}><summary>I use an authenticator app</summary><label for="t">Authenticator code</label><input id="t" name="totp" inputmode="numeric" autocomplete="one-time-code"></details>
+<label for="d">Name for this device</label><input id="d" name="device_name" value="{{.Device}}" maxlength="64">
+<div class="row"><button class="no" name="action" value="deny" formnovalidate>Cancel</button><button class="go" name="action" value="allow">Sign in</button></div>
+</form>
+{{end}}
+</main></body></html>`))
+
+// pageCSS styles the server's own pages (sign-in and setup), like the app.
+const pageCSS = `:root{--bg:#f2f2f7;--surface:#fff;--ink:#000;--ink2:#6c6c70;--ink3:#a1a1a6;--fill:rgba(118,118,128,.18);--accent:#007aff;--bad:#ff3b30;--badbg:rgba(255,59,48,.1);--shadow:0 1px 2px rgba(0,0,0,.04);color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root{--bg:#000;--surface:#1c1c1e;--ink:#fff;--ink2:#98989f;--ink3:#636366;--fill:rgba(118,118,128,.32);--accent:#0a84ff;--bad:#ff453a;--badbg:rgba(255,69,58,.16);--shadow:none}}
 *{box-sizing:border-box}
 body{font:17px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);margin:0;display:flex;justify-content:center;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
@@ -486,23 +505,7 @@ button:active{transform:scale(.97);opacity:.8}
 .err{background:var(--badbg);color:var(--bad);padding:12px 14px;border-radius:16px;font-size:15px;font-weight:550;margin-bottom:18px}
 summary{font-size:15px;color:var(--accent);margin:16px 4px 0;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}details[open] summary{display:none}
 code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink3);word-break:break-all}
-</style></head><body><main>
-<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 24A9 9 0 0 1 24 24A9 9 0 0 0 42 24" fill="none" stroke="currentColor" stroke-width="6.4" stroke-linecap="round"/><circle cx="33" cy="24" r="3.6" fill="#0a84ff"/></svg>
-{{if .Error}}<p class="err">{{.Error}}</p>{{end}}
-{{if .App}}
-{{if .Own}}<h1>Sign in to Wavio</h1>
-<p>Your inbox on <strong>{{.Host}}</strong>.</p>{{else}}<h1>Sign in to your inbox</h1>
-<p><strong>{{.App}}</strong> wants to read and answer what your agents ask you, on this server.<br><code>{{.ClientID}}</code></p>{{end}}
-<form method="post" action="/oauth/authorize" autocomplete="on">
-{{range $k, $v := .Hidden}}<input type="hidden" name="{{$k}}" value="{{$v}}">{{end}}
-<label for="a">Address</label><input id="a" name="address" type="email" autocomplete="username" value="{{.Address}}" required>
-<label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required>
-<details{{if .Error}} open{{end}}><summary>I use an authenticator app</summary><label for="t">Authenticator code</label><input id="t" name="totp" inputmode="numeric" autocomplete="one-time-code"></details>
-<label for="d">Name for this device</label><input id="d" name="device_name" value="{{.Device}}" maxlength="64">
-<div class="row"><button class="no" name="action" value="deny" formnovalidate>Cancel</button><button class="go" name="action" value="allow">Sign in</button></div>
-</form>
-{{end}}
-</main></body></html>`))
+`
 
 // deviceGuess names the device from its User-Agent, as a default the person can change.
 func deviceGuess(ua, fallback string) string {
