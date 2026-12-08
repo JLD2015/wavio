@@ -102,5 +102,6 @@ light and dark.
 The end-to-end test signs in twice with virtual passkeys, has an agent ask a question, an
 A2 approval, an alert, a TEST amount, a form and a request, answers each (the approval with a
 passkey signature the server verifies), answers offline and checks the outbox delivers once,
-and approves a second device from the first. Web Push delivery itself needs a real browser
+and approves a second device from the first. `tools/pwa-e2e/history.mjs` (on a fresh database) checks that an Ask you
+answered shows in History at once, before its agent resolves it. Web Push delivery itself needs a real browser
 and push service, and has not been tested on a phone yet.

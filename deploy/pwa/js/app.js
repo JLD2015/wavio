@@ -454,16 +454,20 @@ async function askScreen(id) {
 
 // ---- History ----
 
+const DONE = new Set(['answered', 'resolved', 'expired', 'withdrawn']);
+
 function historyScreen() {
   const list = h('div', { class: 'lists' });
   const moreBtn = h('button', { class: 'link more' }, 'Load older');
   let before = null;
-  mount(root, shell('History', 'Closed in the last 7 days', list, moreBtn));
+  mount(root, shell('History', 'Answered or closed in the last 7 days', list, moreBtn));
   const extra = [];
   const refresh = async () => {
     const all = await askStore.all();
     const seen = new Set();
-    const closed = [...all, ...extra].filter((a) => ['resolved', 'expired', 'withdrawn'].includes(a.state) && !seen.has(a.id) && seen.add(a.id))
+    // Everything that no longer waits for you: what you answered (the agent
+    // may not close it until its next run) and what is closed.
+    const closed = [...all, ...extra].filter((a) => DONE.has(a.state) && !seen.has(a.id) && seen.add(a.id))
       .sort((a, b) => new Date(b.updated) - new Date(a.updated));
     const days = new Map();
     for (const a of closed) {
@@ -473,7 +477,7 @@ function historyScreen() {
     }
     list.replaceChildren(...(closed.length
       ? [...days].map(([day, items]) => section(day, 0, items.map((a) => card(a)), 'answered'))
-      : [h('div', { class: 'empty' }, h('span', { class: 'empty-glyph' }, icon('clock')), h('h2', null, 'Nothing yet'), h('p', null, 'Nothing closed in the last 7 days.'))]));
+      : [h('div', { class: 'empty' }, h('span', { class: 'empty-glyph' }, icon('clock')), h('h2', null, 'Nothing yet'), h('p', null, 'Nothing answered or closed in the last 7 days.'))]));
     await renderStatus();
   };
   moreBtn.addEventListener('click', () => busy(moreBtn, (async () => {
