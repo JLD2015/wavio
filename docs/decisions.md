@@ -71,3 +71,10 @@ each. Each can be revisited while the protocol is a draft.
 - **Defaults** are: time zone Africa/Johannesburg, quiet hours
   23:00 to 07:00, only critical breaks through, 10 Asks a day per agent, the app's offline
   alert after 6 hours.
+- **The first account is set up from a phone.** While a server has no account, `hilpd serve`
+  logs a one-time setup link, and `hilpd setup-link [address]` makes one on demand. A link is
+  a 256-bit token kept only as its hash, works once, for 30 minutes, and is used up only by
+  submitting the form (a messenger's link preview doesn't spend it). A link without an
+  address works only while no account exists; one with an address is the operator's explicit
+  choice, and creates that account or sets a new password for it. The person then signs in
+  as usual, and their first device becomes verified when it enrolls its passkey.
