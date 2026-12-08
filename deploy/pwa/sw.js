@@ -1,6 +1,6 @@
 // HILP service worker: the app shell offline, Web Push, notification taps.
 // A classic script (not a module) so every browser with Web Push runs it.
-const VERSION = 'hilp-pwa-5';
+const VERSION = 'hilp-pwa-6';
 const BASE = new URL('./', self.registration.scope).pathname; // "/app/"
 const SHELL = [
   '', 'index.html', 'app.css', 'manifest.webmanifest',
@@ -43,9 +43,7 @@ self.addEventListener('push', (e) => {
   const open = d.counts && typeof d.counts.open === 'number' ? d.counts.open : null;
   const critical = d.urgency === 'critical';
   const reminder = d.event === 'reminder';
-  const title = d.title ? d.title : (critical ? 'Wavio: urgent' : 'Wavio');
-  const body = d.title ? (reminder ? 'Still waiting for your answer' : 'Waiting for your answer')
-    : (critical ? 'Something urgent is waiting for you' : reminder ? 'Something is still waiting for you' : 'Something is waiting for you');
+  const { title, body } = notificationText(d, critical, reminder);
   e.waitUntil(Promise.all([
     self.registration.showNotification(title, {
       body,
@@ -61,6 +59,33 @@ self.addEventListener('push', (e) => {
     self.clients.matchAll({ type: 'window' }).then((cs) => cs.forEach((c) => c.postMessage({ type: 'push', ask: d.ask }))),
   ]));
 });
+
+// What the notification says. With lock_screen "title" the server sends the
+// agent's name and the Ask's kind, and its title unless the Ask is private
+// (a sensitive fact, or an approval of a payment or other action):
+//   "Otto (accounting)" / "Approve the Fernhill year-end close"
+//   "Otto (accounting)" / "Needs your approval"
+// With "generic", only that something is waiting.
+const KIND_TEXT = {
+  question: 'Has a question for you',
+  approval: 'Needs your approval',
+  request: 'Needs something from you',
+  notice: 'Has an update for you',
+  alert: 'Sent you an alert',
+};
+
+function notificationText(d, critical, reminder) {
+  if (!d.agent && d.title) return { title: critical ? 'Wavio: urgent' : 'Wavio', body: (reminder ? 'Reminder: ' : '') + d.title };
+  if (!d.agent) {
+    return {
+      title: critical ? 'Wavio: urgent' : 'Wavio',
+      body: critical ? 'Something urgent is waiting for you' : reminder ? 'Something is still waiting for you' : 'Something is waiting for you',
+    };
+  }
+  let body = d.title || KIND_TEXT[d.kind] || 'Is waiting for you';
+  if (reminder) body = 'Reminder: ' + body;
+  return { title: (critical ? 'Urgent: ' : '') + d.agent, body };
+}
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

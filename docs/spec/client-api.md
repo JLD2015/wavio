@@ -558,7 +558,7 @@ revokes one.
   "reminder_hours": 24,
   "escalate_after": 5,
   "daily_limit": 10,
-  "lock_screen": "generic",
+  "lock_screen": "title",
   "offline_alert_hours": 6
 }
 ```
@@ -569,7 +569,7 @@ revokes one.
 | `reminder_hours` | An unanswered Ask is pushed again this often (outside quiet hours) |
 | `escalate_after` | After this many reminders, a `low` Ask is raised to `normal` |
 | `daily_limit` | Asks per agent per local day (alerts don't count); an agent can override in `agents` |
-| `lock_screen` | `generic`: notifications say only "Something is waiting"; `title`: Web Push carries the Ask's title, unless a fact is `sensitive` (section 9) |
+| `lock_screen` | `title` (the default): Web Push carries the agent's name, the Ask's kind and its title, unless the Ask is private (section 9); `generic`: notifications say only "Something is waiting" |
 | `offline_alert_hours` | Section 4 |
 
 **Agents** the person has allowed: `GET /client/v1/agents` →
@@ -584,9 +584,10 @@ revokes one.
 
 ## 9. Push
 
-The server never sends the content of an Ask through a push service. A push is only a
-wake-up ("something is waiting", the Ask id, the urgency and the open count); the app then
-fetches the Ask over TLS.
+The server never sends the content of an Ask through a push service in the clear. A push is
+a wake-up (the Ask id, the urgency and the open count) and, for Web Push with
+`lock_screen: "title"`, a preview of who is asking and what, encrypted to the browser; the
+app fetches the Ask itself over TLS.
 
 ### Web Push (the PWA)
 
@@ -614,12 +615,19 @@ for. The service worker receives this JSON as `event.data.json()`:
 
 ```json
 {"event": "ask", "ask": "01JF3Q…", "urgency": "normal", "counts": {"open": 2},
- "server": "https://inbox.fernhill.example", "title": "Approve the Fernhill year-end close"}
+ "server": "https://inbox.fernhill.example", "agent": "Otto (accounting)", "kind": "question",
+ "title": "Close the Fernhill books for November?"}
 ```
 
-`event` is `ask` (new, or released after quiet hours) or `reminder`. `title` is present only
-when `settings.lock_screen` is `title` and the Ask has no `sensitive` fact; otherwise show
-"Something is waiting for you". Every push MUST show a notification (iOS and Chrome revoke
+`event` is `ask` (new, or released after quiet hours) or `reminder`. `agent` (the agent's
+display name) and `kind` are present when `settings.lock_screen` is `title`; `title` (the
+Ask's, or its follow-up's) too, unless the Ask is **private**: it has a `sensitive` fact, an
+`action`, or requires assurance `A2`, whose titles tend to name amounts and accounts. Show
+the agent as the notification's title and the Ask's title as its body, or a phrase for the
+kind ("Needs your approval") when there is none; without `agent`, show "Something is
+waiting for you". The payload is encrypted to the browser (RFC 8291), so the push service
+(Apple, Google, Mozilla) sees only its size and timing; the preview limits are for the lock
+screen. Every push MUST show a notification (iOS and Chrome revoke
 the subscription otherwise), so the server sends no silent `sync` pushes to browsers: the
 PWA syncs when it is opened or focused. Set the badge with `navigator.setAppBadge(open)`.
 Use the Ask id as the notification `tag`, so a reminder replaces the first; on

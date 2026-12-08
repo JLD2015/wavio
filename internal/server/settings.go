@@ -19,7 +19,8 @@ type Settings struct {
 	EscalateAfter int         `json:"escalate_after"`
 	DailyLimit    int         `json:"daily_limit"`
 	// LockScreen tells apps what a notification may show before unlocking:
-	// "generic" ("Something is waiting") or "title". Push never carries content.
+	// "generic" ("Something is waiting") or "title" (the agent, and the
+	// Ask's title unless it is private: push.go, privateAsk).
 	LockScreen string `json:"lock_screen"`
 	// OfflineAlertHours: apps raise a local alert when they have not synced
 	// for this long, so a dead server is noticed without another channel.
@@ -32,7 +33,8 @@ type QuietHours struct {
 }
 
 // DefaultSettings follows the owner's rules: asleep 23:00 to 07:00, only
-// critical breaks through, ten Asks a day per agent, a reminder a day.
+// critical breaks through, ten Asks a day per agent, a reminder a day,
+// notifications that say who is asking and what (private Asks excepted).
 func DefaultSettings() Settings {
 	return Settings{
 		Timezone:          "Africa/Johannesburg",
@@ -41,7 +43,7 @@ func DefaultSettings() Settings {
 		ReminderHours:     24,
 		EscalateAfter:     5,
 		DailyLimit:        10,
-		LockScreen:        "generic",
+		LockScreen:        "title",
 		OfflineAlertHours: 6,
 	}
 }
