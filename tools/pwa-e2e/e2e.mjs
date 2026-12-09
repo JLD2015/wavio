@@ -66,35 +66,49 @@ const primary = 'button[data-primary]';
 const open = async (a) => { await d1.page.goto(APP + '#/ask/' + a.id); await d1.page.waitForSelector('article.ask'); await d1.page.waitForTimeout(200); };
 const state = async (a) => (await (await fetch(`http://127.0.0.1:8080/agent/v1/asks/${a.id}`, { headers: { Authorization: 'Bearer ' + process.env.AGENT_TOKEN, 'HILP-Version': '2027-01' } })).json());
 
+// Every answer can carry a note (value.text), whatever its type.
+const note = (t) => d1.page.fill('textarea.note:visible', t);
+const hasNote = (s, t) => { if (s.responses?.[0]?.value?.text !== t) throw new Error('note missing: ' + JSON.stringify(s.responses?.[0]?.value)); };
+
 await open(q); await d1.page.screenshot({ path: shots + '04-question.png', fullPage: true });
+await note('Only if nobody is posting');
 await d1.page.click(primary);
 await waiting(5);
 let s = await state(q); log('question:', s.state, JSON.stringify(s.responses?.[0]?.value), s.responses?.[0]?.assurance);
+hasNote(s, 'Only if nobody is posting');
 
 await open(ap); await d1.page.screenshot({ path: shots + '05-approval.png', fullPage: true });
+await note('Pay it from the Capitec account');
 await d1.page.click(primary);
 await waiting(4);
 s = await state(ap); log('approval:', s.state, JSON.stringify(s.responses?.[0]?.value), 'assurance', s.responses?.[0]?.assurance, 'proof', s.responses?.[0]?.proof?.type);
+hasNote(s, 'Pay it from the Capitec account');
 
 await open(am); await d1.page.screenshot({ path: shots + '06-amount-test.png', fullPage: true });
 await d1.page.fill('input[inputmode=decimal]', '19000');
+await note('Excluding VAT');
 await d1.page.click(primary);
 await waiting(3);
 s = await state(am); log('amount:', s.state, JSON.stringify(s.responses?.[0]?.value));
+hasNote(s, 'Excluding VAT');
 
 await open(fm); await d1.page.screenshot({ path: shots + '07-form.png', fullPage: true });
 await d1.page.fill('input[type=date]', '2027-01-12');
 await d1.page.fill('input[type=number]', '3');
 await d1.page.selectOption('select', 'b');
 await d1.page.check('.schema input[type=checkbox]');
+await note('A room near the venue');
 await d1.page.click(primary);
 await waiting(2);
 s = await state(fm); log('form:', s.state, JSON.stringify(s.responses?.[0]?.value));
+hasNote(s, 'A room near the venue');
 
 await open(al); await d1.page.screenshot({ path: shots + '08-alert.png', fullPage: true });
+await note('I restarted Caddy');
 await d1.page.click('button:has-text("Got it")');
 await waiting(1);
 s = await state(al); log('alert:', s.state, JSON.stringify(s.responses?.[0]?.value));
+hasNote(s, 'I restarted Caddy');
 
 // Request: ask back, with a standing rule on a later answer.
 await open(rq);

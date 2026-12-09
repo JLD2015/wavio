@@ -92,19 +92,25 @@ function recommendedValue(spec, rec) {
   }
 }
 
+// The answer in words, with its note (value.text) after it.
 function describeValue(spec, v) {
   if (!v) return '';
-  if (v.option) return optionLabel(spec, v.option) + (v.text ? ': ' + v.text : '');
-  if (v.options) return v.options.map((o) => optionLabel(spec, o)).join(', ');
-  if ('confirm' in v) return (v.confirm ? 'Yes' : 'No') + (v.text ? ': ' + v.text : '');
+  const head = describeMain(spec, v);
+  if (head === null) return v.text || JSON.stringify(v);
+  return head + (v.text ? ': ' + v.text : '');
+}
+
+function describeMain(spec, v) {
+  if (v.option) return optionLabel(spec, v.option);
+  if (v.options) return v.options.map((o) => optionLabel(spec, o)).join(', ') || 'None';
+  if ('confirm' in v) return v.confirm ? 'Yes' : 'No';
   if (v.amount) return v.currency + ' ' + v.amount;
   if ('number' in v) return String(v.number);
   if (v.date) return v.date;
-  if (v.done) return 'Done' + (v.text ? ': ' + v.text : '');
+  if (v.done) return 'Done';
   if (v.fields) return Object.entries(v.fields).map(([k, x]) => k + ': ' + x).join(', ');
   if (v.until) return 'Until ' + when(v.until);
-  if (v.text) return v.text;
-  return JSON.stringify(v);
+  return null;
 }
 
 function recommendationLabel(spec, rec) {
@@ -294,7 +300,12 @@ function answerForm(ask, cur, spec, ctx) {
     primaries.push(btn);
     return btn;
   };
-  const note = (placeholder = 'Add a note (optional)') => h('textarea', { rows: 2, placeholder, maxlength: 4000, 'aria-label': placeholder });
+  // Every answer can carry a note (value.text): answers are often nuanced.
+  const note = (placeholder = 'Add a note (optional)') => h('textarea', { rows: 2, placeholder, maxlength: 4000, 'aria-label': placeholder, class: 'note' });
+  const withNote = (ta, v) => {
+    const t = ta.value.trim();
+    return t ? { ...(v || {}), text: t } : v;
+  };
 
   switch (type) {
     case 'choice': {
@@ -302,12 +313,13 @@ function answerForm(ask, cur, spec, ctx) {
       const recId = cur.recommendation && cur.recommendation.option;
       let sel = opts.some((o) => o.id === recId) ? recId : null;
       const texts = new Map();
+      const ta0 = note();
       const list = h('div', { class: 'options', role: 'radiogroup' });
       const btn = primary('Choose an answer', (b) => {
         const o = opts.find((x) => x.id === sel);
         if (!o) { list.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Choose an answer first.'); return; }
-        const ta = texts.get(o.id);
-        const text = ta ? ta.value.trim() : '';
+        const ta = texts.get(o.id) || ta0;
+        const text = ta.value.trim();
         if (o.text === 'required' && !text) { ta.focus(); toast('Add the text this option needs.'); return; }
         send(b, text ? { option: o.id, text } : { option: o.id });
       });
@@ -320,9 +332,12 @@ function answerForm(ask, cur, spec, ctx) {
         const o = opts.find((x) => x.id === sel);
         btn.setLabel(o ? o.label : 'Choose an answer');
         btn.classList.toggle('idle', !o);
+        // An option that needs its own text has its own box; every other
+        // answer gets the shared note.
+        ta0.hidden = !!(o && texts.has(o.id));
       };
       for (const o of opts) {
-        const ta = o.text ? h('textarea', { rows: 2, placeholder: o.text === 'required' ? 'Say what you’d like instead' : 'Add a note (optional)', maxlength: 4000, class: 'opt-text' }) : null;
+        const ta = o.text === 'required' ? h('textarea', { rows: 2, placeholder: 'Say what you’d like instead', maxlength: 4000, class: 'opt-text' }) : null;
         if (ta) texts.set(o.id, ta);
         const row = h('button', { type: 'button', class: 'option', role: 'radio', onclick: () => { if (sel !== o.id) haptic(); sel = o.id; paint(); if (ta) ta.focus(); } },
           h('span', { class: 'radio', 'aria-hidden': 'true' }),
@@ -331,8 +346,8 @@ function answerForm(ask, cur, spec, ctx) {
             o.description ? h('span', { class: 'desc' }, o.description) : null));
         list.append(h('div', { class: 'option-wrap', dataset: { id: o.id } }, row, ta ? h('div', { class: 'option-more' }, ta) : null));
       }
+      inputs.append(list, ta0);
       paint();
-      inputs.append(list);
       break;
     }
     case 'confirm': {
@@ -352,11 +367,12 @@ function answerForm(ask, cur, spec, ctx) {
         return [cb, h('label', { class: 'option check-option' }, cb, h('span', { class: 'option-text' }, h('span', { class: 'option-label' }, o.label, o.id === recId ? h('span', { class: 'tag rec-tag' }, 'Recommended') : null), o.description ? h('span', { class: 'desc' }, o.description) : null))];
       });
       const ta = note();
-      inputs.append(h('div', { class: 'options' }, boxes.map((b) => b[1])), (spec.options || []).some((o) => o.text) ? ta : null);
+      inputs.append(h('div', { class: 'options' }, boxes.map((b) => b[1])), ta);
       primary('Send', (b) => {
         const v = { options: boxes.filter((x) => x[0].checked).map((x) => x[0].value) };
-        if (ta.value.trim()) v.text = ta.value.trim();
-        send(b, v);
+        const needs = (spec.options || []).some((o) => o.text === 'required' && v.options.includes(o.id));
+        if (needs && !ta.value.trim()) { ta.focus(); toast('Add the text your choice needs.'); return; }
+        send(b, withNote(ta, v));
       }, { glyph: 'send' });
       break;
     }
@@ -374,52 +390,58 @@ function answerForm(ask, cur, spec, ctx) {
     case 'number': {
       const inp = h('input', { type: 'number', class: 'hero-input', inputmode: 'decimal', step: 'any', placeholder: '0', min: spec.min ?? undefined, max: spec.max ?? undefined, 'aria-label': 'Number' });
       if (rec && typeof rec.number === 'number') inp.value = String(rec.number);
-      inputs.append(inp);
+      const ta = note();
+      inputs.append(inp, ta);
       primary('Send', (b) => {
         const n = inp.valueAsNumber;
         if (!Number.isFinite(n) || !inp.checkValidity()) { inp.reportValidity(); return; }
-        send(b, { number: n });
+        send(b, withNote(ta, { number: n }));
       }, { glyph: 'send' });
       break;
     }
     case 'amount': {
       const inp = h('input', { type: 'text', class: 'hero-input', inputmode: 'decimal', placeholder: '0.00', pattern: '^\\d+(\\.\\d{1,4})?$', 'aria-label': 'Amount in ' + (spec.currency || '') });
       if (rec && rec.amount) inp.value = String(rec.amount);
-      inputs.append(h('label', { class: 'amount' }, h('span', { class: 'currency' }, spec.currency || ''), inp));
+      const ta = note();
+      inputs.append(h('label', { class: 'amount' }, h('span', { class: 'currency' }, spec.currency || ''), inp), ta);
       primary('Send', (b) => {
         const v = inp.value.replace(/[\s,]/g, '');
         if (!/^\d+(\.\d{1,4})?$/.test(v)) { inp.focus(); toast('Enter an amount like 1250.00'); return; }
-        send(b, { amount: v, currency: spec.currency });
+        send(b, withNote(ta, { amount: v, currency: spec.currency }));
       }, { glyph: 'send' });
       break;
     }
     case 'date': {
       const inp = h('input', { type: 'date', 'aria-label': 'Date' });
       if (rec && rec.date) inp.value = rec.date;
-      inputs.append(inp);
+      const ta = note();
+      inputs.append(inp, ta);
       primary('Send', (b) => {
         if (!inp.value) { inp.focus(); return; }
-        send(b, { date: inp.value });
+        send(b, withNote(ta, { date: inp.value }));
       }, { glyph: 'send' });
       break;
     }
     case 'form': {
       const { el, read } = schemaForm(spec.schema || {}, rec && rec.fields);
-      inputs.append(el);
+      const ta = note();
+      inputs.append(el, ta);
       primary('Send', (b) => {
         const fields = read();
-        if (fields) send(b, { fields });
+        if (fields) send(b, withNote(ta, { fields }));
       }, { glyph: 'send' });
       break;
     }
     case 'done': {
       const ta = note();
       inputs.append(ta);
-      primary('I’ve done it', (b) => send(b, ta.value.trim() ? { done: true, text: ta.value.trim() } : { done: true }), { glyph: 'check' });
+      primary('I’ve done it', (b) => send(b, withNote(ta, { done: true })), { glyph: 'check' });
       break;
     }
     case 'none': {
-      primary('Got it', (b) => send(b, null), { glyph: 'check' });
+      const ta = note();
+      inputs.append(ta);
+      primary('Got it', (b) => send(b, withNote(ta, null)), { glyph: 'check' });
       break;
     }
   }
@@ -466,8 +488,14 @@ function secondary(ask, cur, ctx) {
     const opts = [['In an hour', new Date(Date.now() + 3600e3)], ['This evening', evening > new Date() ? evening : null], ['Tomorrow morning', tomorrow7]]
       .filter((o) => o[1] && o[1] < new Date(ask.expires));
     const fmt = (d) => d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-    return opts.length ? h('div', { class: 'menu' }, opts.map(([l, d]) => h('button', { type: 'button', class: 'menu-row', onclick: (e) => submit(e.currentTarget, ask, cur, { outcome: 'deferred', value: { until: d.toISOString().replace(/\.\d{3}Z$/, 'Z') } }, ctx).then(close) },
-      h('span', null, l), h('span', { class: 'menu-detail' }, fmt(d)))))
+    const ta = h('textarea', { rows: 2, placeholder: 'Add a note (optional)', maxlength: 4000, 'aria-label': 'Add a note (optional)' });
+    const value = (d) => {
+      const v = { until: d.toISOString().replace(/\.\d{3}Z$/, 'Z') };
+      if (ta.value.trim()) v.text = ta.value.trim();
+      return v;
+    };
+    return opts.length ? [ta, h('div', { class: 'menu' }, opts.map(([l, d]) => h('button', { type: 'button', class: 'menu-row', onclick: (e) => submit(e.currentTarget, ask, cur, { outcome: 'deferred', value: value(d) }, ctx).then(close) },
+      h('span', null, l), h('span', { class: 'menu-detail' }, fmt(d)))))]
       : h('p', { class: 'sheet-text' }, 'It expires too soon to put off.');
   });
   const decline = () => sheet('Decline this?', (close) => {
