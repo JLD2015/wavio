@@ -84,7 +84,7 @@ PUT /agent/v1/asks/{id}
 | `detail` | Optional plain text, at most 20,000 characters (a report, a memo) |
 | `facts` | Up to 50, each `{text, source, at}`. Another party's own words go in `quote`, with `untrusted: true` (required), so apps show them as a quotation and never as yours. `sensitive: true` keeps a fact off lock screens and previews |
 | `recommendation` | Required for `question` and `approval`: the answer you recommend (`option`, or `value` for other types) and its `reason`, so "OK" is a complete reply |
-| `answer` | What answer is wanted; see the Client API (Values by answer type). Defaults: `none` for notices and alerts, `done` for requests. Choice and multi have 1 to 20 options with ids of letters, digits, `.`, `_`, `-`; an option with `text: required` carries free text ("Otto may say: …") |
+| `answer` | What answer is wanted; see the Client API (Values by answer type). Defaults: `none` for notices and alerts, `done` for requests. Choice and multi have 1 to 20 options with ids of letters, digits, `.`, `_`, `-`; an option with `text: required` carries free text ("Otto may say: …"). Every answer may carry the person's note in `value.text`, whatever its type: read it, and where it qualifies the answer, it wins (Client API, Values by answer type) |
 | `action` | Approvals only, and required there: `type`, `params` (an object) and `digest` (below) |
 | `assurance` | `A1` (a signed-in app; the default) or `A2` (a biometric passkey or device-key signature; the default for approvals). A2 only on approvals |
 | `urgency` | `low`, `normal` (default) or `critical`. A hint: the person's settings decide what breaks quiet hours (by default only `critical`) |

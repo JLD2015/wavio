@@ -86,3 +86,8 @@ each. Each can be revisited while the protocol is a draft.
   address works only while no account exists; one with an address is the operator's explicit
   choice, and creates that account or sets a new password for it. The person then signs in
   as usual, and their first device becomes verified when it enrolls its passkey.
+- **Every answer can carry a note** (owner, 2026-12-09: "not all Wavio notifications allow
+  me to leave a note when I answer. They have to as sometimes answers are nuanced."): every
+  answer type accepts an optional `value.text`, and the app shows a note box on every
+  answer, decline and put-off. Before, a choice option took text only if the agent marked it
+  `text: optional`, and number, amount, date, form and alert answers took none.

@@ -439,17 +439,28 @@ PUT /client/v1/asks/{id}/responses/{response id}
 
 | `answer.type` | Spec fields | `value` |
 | --- | --- | --- |
-| `confirm` | | `{"confirm": true}` or `false`; optional `text` |
-| `choice` | `options[]`: `id`, `label`, `description`, `text` (`required`/`optional`) | `{"option": "<id>"}`, with `"text"` when the option has `text` (required means non-empty) |
-| `multi` | `options[]` as above | `{"options": ["<id>", …]}`, optional `text` if a chosen option allows it |
-| `text` | `placeholder` | `{"text": "…"}`, 1 to 4000 characters |
+| `confirm` | | `{"confirm": true}` or `false` |
+| `choice` | `options[]`: `id`, `label`, `description`, `text` (`required`/`optional`) | `{"option": "<id>"}`; `text: required` on the option means the note must be non-empty |
+| `multi` | `options[]` as above | `{"options": ["<id>", …]}`; the note is required if a chosen option has `text: required` |
+| `text` | `placeholder` | `{"text": "…"}`, 1 to 4000 characters (the answer is the text) |
 | `number` | `min`, `max` | `{"number": 42.5}` |
 | `amount` | `currency` (ISO 4217) | `{"amount": "1250.00", "currency": "ZAR"}` (decimal string, up to 4 decimals) |
 | `date` | | `{"date": "2026-12-31"}` |
 | `form` | `schema`: MCP's flat elicitation schema (`type: object`, `properties` of `string`/`number`/`integer`/`boolean` with `title`, `description`, `enum`, `enumNames`, `minLength`, `maxLength`, `minimum`, `maximum`, `format`, `default`; `required`) | `{"fields": {"<name>": <value>, …}}` |
 | `none` (notices, alerts) | | `null` or `{"text": "…"}`: an acknowledgement |
-| `done` (requests) | | `{"done": true}`, optional `text`. The agent still checks for itself before it resolves |
+| `done` (requests) | | `{"done": true}`. The agent still checks for itself before it resolves |
 | unknown | | `{"text": "…"}` |
+
+**Every answer may carry a note.** Whatever the type, `value` may add `"text"`, up to 4000
+characters: the person's own words beside the answer ("Approve, but pay it from the Capitec
+account"; "R 18 500, excluding VAT"). Answers are often nuanced, so apps offer a note box on
+every answer, and on declining (`declined`, `{"text": "why"}`) and putting off (`deferred`,
+`{"until": …, "text": …}`) too. An option's `text: optional` is now the default and changes
+nothing; `text: required` still makes the note mandatory for that option. The note is part
+of `value`, so on A2 approvals it is signed with the answer. **Agents must read the note**:
+it can qualify, limit or add a condition to the answer, and where it does, the note wins over
+the bare answer; if the two can't both be honoured, ask back with a `follow_up` rather than
+act.
 
 ### Standing rules
 

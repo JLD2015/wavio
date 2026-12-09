@@ -2,6 +2,7 @@ package model
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -69,6 +70,14 @@ func TestValues(t *testing.T) {
 		{`{"type":"done"}`, `{"done":true}`},
 		{`{"type":"none"}`, `null`},
 		{`{"type":"form","schema":{"type":"object","properties":{"n":{"type":"integer","minimum":1},"s":{"type":"string","enum":["x","y"]}},"required":["n"]}}`, `{"fields":{"n":3,"s":"y"}}`},
+		// Every answer may carry a note (value.text), whatever its type.
+		{`{"type":"choice","options":[{"id":"a","label":"A"}]}`, `{"option":"a","text":"but only after Friday"}`},
+		{`{"type":"multi","options":[{"id":"a","label":"A"},{"id":"b","label":"B"}]}`, `{"options":["a"],"text":"b next month"}`},
+		{`{"type":"number"}`, `{"number":3,"text":"roughly"}`},
+		{`{"type":"amount","currency":"ZAR"}`, `{"amount":"1250.50","currency":"ZAR","text":"excl. VAT"}`},
+		{`{"type":"date"}`, `{"date":"2026-12-31","text":"or the 30th"}`},
+		{`{"type":"form","schema":{"type":"object","properties":{"n":{"type":"integer"}}}}`, `{"fields":{"n":1},"text":"see email"}`},
+		{`{"type":"none"}`, `{"text":"thanks"}`},
 	}
 	for _, c := range ok {
 		r := &Response{ID: "01JF3Q8Z5W7G2K4M9P6R1T3V5X", Outcome: "answered", Value: json.RawMessage(c.value), At: now}
@@ -82,7 +91,8 @@ func TestValues(t *testing.T) {
 		value string
 	}{
 		{spec(`{"type":"choice","options":[{"id":"a","label":"A","text":"required"}]}`), `{"option":"a"}`},
-		{spec(`{"type":"choice","options":[{"id":"a","label":"A"}]}`), `{"option":"a","text":"no text here"}`},
+		{spec(`{"type":"multi","options":[{"id":"a","label":"A","text":"required"},{"id":"b","label":"B"}]}`), `{"options":["a","b"]}`},
+		{spec(`{"type":"number"}`), `{"number":1,"text":"` + strings.Repeat("x", 4001) + `"}`},
 		{spec(`{"type":"amount","currency":"ZAR"}`), `{"amount":1250.5,"currency":"ZAR"}`},
 		{spec(`{"type":"date"}`), `{"date":"2026-02-30"}`},
 		{num, `{"number":11}`},

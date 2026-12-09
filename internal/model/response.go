@@ -192,6 +192,16 @@ func checkText(text string, mode string, label string) *Problem {
 	return nil
 }
 
+// noteMode is how an answer treats its note (value.text). Every answer may
+// carry one, because answers are often nuanced; an option with
+// text: required insists on it.
+func noteMode(optionText string) string {
+	if optionText == "required" {
+		return "required"
+	}
+	return "optional"
+}
+
 func validateValue(raw json.RawMessage, spec *AnswerSpec) *Problem {
 	switch spec.Type {
 	case "confirm":
@@ -218,7 +228,7 @@ func validateValue(raw json.RawMessage, spec *AnswerSpec) *Problem {
 		if o == nil {
 			return invalid("value.option is not one of the options")
 		}
-		return checkText(v.Text, o.Text, "option "+o.ID)
+		return checkText(v.Text, noteMode(o.Text), "option "+o.ID)
 	case "multi":
 		var v struct {
 			Options []string `json:"options"`
@@ -228,15 +238,15 @@ func validateValue(raw json.RawMessage, spec *AnswerSpec) *Problem {
 			return p
 		}
 		seen := map[string]bool{}
-		textMode := ""
+		textMode := "optional"
 		for _, id := range v.Options {
 			o := spec.option(id)
 			if o == nil || seen[id] {
 				return invalid("value.options has an unknown or repeated option")
 			}
 			seen[id] = true
-			if o.Text == "required" || (o.Text == "optional" && textMode == "") {
-				textMode = o.Text
+			if o.Text == "required" {
+				textMode = "required"
 			}
 		}
 		return checkText(v.Text, textMode, "the chosen options")
@@ -269,6 +279,7 @@ func validateValue(raw json.RawMessage, spec *AnswerSpec) *Problem {
 	case "number":
 		var v struct {
 			Number *float64 `json:"number"`
+			Text   string   `json:"text"`
 		}
 		if p := decodeStrict(raw, &v); p != nil {
 			return p
@@ -279,10 +290,12 @@ func validateValue(raw json.RawMessage, spec *AnswerSpec) *Problem {
 		if (spec.Min != nil && *v.Number < *spec.Min) || (spec.Max != nil && *v.Number > *spec.Max) {
 			return invalid("value.number is out of range")
 		}
+		return checkText(v.Text, "optional", "a number")
 	case "amount":
 		var v struct {
 			Amount   string `json:"amount"`
 			Currency string `json:"currency"`
+			Text     string `json:"text"`
 		}
 		if p := decodeStrict(raw, &v); p != nil {
 			return p
@@ -290,9 +303,11 @@ func validateValue(raw json.RawMessage, spec *AnswerSpec) *Problem {
 		if !amountRe.MatchString(v.Amount) || v.Currency != spec.Currency {
 			return invalid("value is {amount: decimal string, currency: %s}", spec.Currency)
 		}
+		return checkText(v.Text, "optional", "an amount")
 	case "date":
 		var v struct {
 			Date string `json:"date"`
+			Text string `json:"text"`
 		}
 		if p := decodeStrict(raw, &v); p != nil {
 			return p
@@ -300,6 +315,7 @@ func validateValue(raw json.RawMessage, spec *AnswerSpec) *Problem {
 		if _, err := time.Parse("2006-01-02", v.Date); err != nil || !dateRe.MatchString(v.Date) {
 			return invalid("value.date is YYYY-MM-DD")
 		}
+		return checkText(v.Text, "optional", "a date")
 	case "form":
 		fs, err := parseFormSchema(spec.Schema)
 		if err != nil {
@@ -307,11 +323,15 @@ func validateValue(raw json.RawMessage, spec *AnswerSpec) *Problem {
 		}
 		var v struct {
 			Fields map[string]json.RawMessage `json:"fields"`
+			Text   string                     `json:"text"`
 		}
 		if p := decodeStrict(raw, &v); p != nil {
 			return p
 		}
-		return validateForm(fs, v.Fields)
+		if p := validateForm(fs, v.Fields); p != nil {
+			return p
+		}
+		return checkText(v.Text, "optional", "a form")
 	default:
 		// Unknown answer type: the fallback is free text.
 		var v struct {
@@ -322,7 +342,6 @@ func validateValue(raw json.RawMessage, spec *AnswerSpec) *Problem {
 		}
 		return checkText(v.Text, "required", "the answer")
 	}
-	return nil
 }
 
 func validateForm(fs *FormSchema, fields map[string]json.RawMessage) *Problem {
