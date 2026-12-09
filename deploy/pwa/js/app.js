@@ -7,6 +7,7 @@ import * as sync from './sync.js';
 import * as passkey from './passkey.js';
 import * as push from './push.js';
 import { card, view as askView, sortAsks } from './ask.js';
+import * as whatsNew from './whats-new.js';
 
 const root = document.getElementById('app');
 const BASE = new URL('../', import.meta.url).pathname;
@@ -51,6 +52,7 @@ async function start() {
   sync.start();
   push.refresh().catch(() => {});
   route();
+  setTimeout(() => whatsNew.check(), 800);
 }
 
 sync.events.addEventListener('signedout', () => { sync.stop(); signInScreen('You were signed out. Sign in again.'); });
@@ -60,7 +62,7 @@ sync.events.addEventListener('outbox', () => rerender());
 sync.events.addEventListener('status', (e) => { online = e.detail.online; statusText = e.detail.error || ''; renderStatus(); });
 document.addEventListener('visibilitychange', () => {
   if (!me || me.device.status !== 'verified') return;
-  if (document.visibilityState === 'visible') { sync.start(); rerender(); } else sync.stop();
+  if (document.visibilityState === 'visible') { sync.start(); rerender(); whatsNew.check(); } else sync.stop();
 });
 window.addEventListener('hashchange', () => route());
 

@@ -17,6 +17,7 @@ client metadata document, so that it always names this server's origin.
 | `js/app.js` | Screens: sign in, set-up, inbox, history, settings (delivery, devices, agents, rules) |
 | `js/enc.js`, `js/db.js`, `js/ui.js` | base64url, synchronous SHA-256, RFC 8785 JSON, ULIDs; IndexedDB; DOM helpers, bottom sheets, switches, haptics |
 | `js/icons.js` | Every icon and the mark, drawn as SVG (no icon font, no images) |
+| `js/whats-new.js` | "What's fixed": shows `whats-new.json` once, the next time the app opens after a release that fixed something (written by the operator's release process; absent or empty, nothing shows) |
 
 It implements the Client API at the **Full** level (`docs/spec/client-api.md`, section 10),
 with a passkey as its signing key (3a) and Web Push (9).

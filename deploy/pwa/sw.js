@@ -1,10 +1,10 @@
 // HILP service worker: the app shell offline, Web Push, notification taps.
 // A classic script (not a module) so every browser with Web Push runs it.
-const VERSION = 'hilp-pwa-7';
+const VERSION = 'hilp-pwa-8';
 const BASE = new URL('./', self.registration.scope).pathname; // "/app/"
 const SHELL = [
   '', 'index.html', 'app.css', 'manifest.webmanifest',
-  'js/app.js', 'js/api.js', 'js/ask.js', 'js/db.js', 'js/enc.js', 'js/icons.js', 'js/passkey.js', 'js/push.js', 'js/sync.js', 'js/ui.js',
+  'js/app.js', 'js/api.js', 'js/ask.js', 'js/db.js', 'js/enc.js', 'js/icons.js', 'js/passkey.js', 'js/push.js', 'js/sync.js', 'js/ui.js', 'js/whats-new.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/badge-96.png',
 ].map((p) => BASE + p);
 
@@ -23,6 +23,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || !url.pathname.startsWith(BASE)) return;
+  if (url.pathname === BASE + 'whats-new.json') return; // always fresh, never cached
   if (e.request.mode === 'navigate') {
     e.respondWith(fetch(e.request).catch(() => caches.match(BASE + 'index.html')));
     return;
