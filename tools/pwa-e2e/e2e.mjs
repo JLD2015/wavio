@@ -40,6 +40,9 @@ await d1.page.screenshot({ path: shots + '02-setup.png' });
 await d1.page.click('button:has-text("Create a passkey"):not([disabled])');
 await d1.page.waitForSelector('nav.tabs');
 log('device 1 verified, inbox shown:', await d1.page.textContent('main'));
+// "What's new" opens once, shortly after the app starts, while whats-new.json has items: dismiss it
+// before the test taps anything, or it covers the tap.
+await d1.page.locator('.sheet-wrap .whats-new').waitFor({ timeout: 3000 }).then(() => d1.page.click('.sheet-wrap button:has-text("Got it")'), () => {});
 
 const waiting = (n, timeout = 15000) => d1.page.waitForSelector(`.lists[data-open="${n}"]`, { timeout });
 
@@ -71,6 +74,8 @@ const note = (t) => d1.page.fill('textarea.note:visible', t);
 const hasNote = (s, t) => { if (s.responses?.[0]?.value?.text !== t) throw new Error('note missing: ' + JSON.stringify(s.responses?.[0]?.value)); };
 
 await open(q); await d1.page.screenshot({ path: shots + '04-question.png', fullPage: true });
+// The Ask offers its own "Something else": the app's own-answer row must not read the same.
+if ((await d1.page.textContent('.option-wrap.own .option-label')).trim() !== 'Type your own answer') throw new Error('own row repeats the Ask\u2019s "Something else"');
 await note('Only if nobody is posting');
 await d1.page.click(primary);
 await waiting(5);
@@ -85,6 +90,9 @@ s = await state(ap); log('approval:', s.state, JSON.stringify(s.responses?.[0]?.
 hasNote(s, 'Pay it from the Capitec account');
 
 await open(am); await d1.page.screenshot({ path: shots + '06-amount-test.png', fullPage: true });
+// The amount and the note are separate cards, spaced like every other answer.
+{ const [a, b] = await Promise.all(['.amount', '.std-answer > textarea'].map((sel) => d1.page.locator(sel).first().boundingBox()));
+  if (b.y - (a.y + a.height) < 8) throw new Error('amount and note touch: ' + (b.y - a.y - a.height)); }
 await d1.page.fill('input[inputmode=decimal]', '19000');
 await note('Excluding VAT');
 await d1.page.click(primary);
@@ -137,6 +145,27 @@ if (JSON.stringify(s.responses?.[0]?.value) !== '{"text":"Keep 30 days, then arc
 
 // Request: ask back, with a standing rule on a later answer.
 await open(rq);
+// Sheets follow a finger down: a short drag springs back, a long one closes.
+await d1.cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+const drag = async (dy) => {
+  const b = await d1.page.locator('.sheet').boundingBox();
+  const x = b.x + b.width / 2, y = b.y + 40;
+  await d1.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 10; i++) { await d1.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + dy * i / 10 }] }); await d1.page.waitForTimeout(30); }
+  const moved = (await d1.page.locator('.sheet').boundingBox()).y - b.y;
+  if (Math.abs(moved - dy) > 2) throw new Error(`the sheet moved ${moved}, the finger ${dy}`);
+  await d1.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await d1.page.waitForTimeout(500);
+};
+await d1.page.click('button:has-text("Later")');
+await d1.page.waitForSelector('.sheet');
+await d1.page.waitForTimeout(500);
+await drag(40);
+if (!(await d1.page.locator('.sheet-wrap').count())) throw new Error('a short drag closed the sheet');
+if ((await d1.page.locator('.sheet').evaluate((e) => e.style.transform)) !== '') throw new Error('the sheet did not spring back');
+await drag(500);
+if (await d1.page.locator('.sheet-wrap').count()) throw new Error('swiping the sheet down did not close it');
+log('sheet: springs back on a short drag, closes on a swipe down');
 await d1.page.click('button:has-text("Ask back")');
 await d1.page.fill('.sheet textarea', 'Which battery type?');
 await d1.page.click('.sheet [data-sheet-primary]');

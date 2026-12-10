@@ -91,13 +91,19 @@ const trip = await putAsk({ kind: 'question', urgency: 'low', topic: 'personal/t
   answer: { type: 'form', schema: { type: 'object', properties: { from: { type: 'string', format: 'date', title: 'From' }, nights: { type: 'integer', title: 'Nights', minimum: 1, maximum: 14, default: 3 }, hotel: { type: 'string', title: 'Hotel', enum: ['a', 'b'], enumNames: ['Saxon', 'Hyatt'] }, car: { type: 'boolean', title: 'Hire a car' } }, required: ['from', 'nights'] } } }, home);
 await waiting(6);
 await page.waitForTimeout(400);
+// "What's new" shows once, over the inbox, while whats-new.json has items.
+if (await page.locator('.sheet-wrap .whats-new').count()) {
+  await shot('whats-new');
+  await page.click('.sheet-wrap button:has-text("Got it")');
+  await page.waitForTimeout(400);
+}
 await shot('inbox');
 
 await open(restart);
 await shot('question');
 await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 await shot('question-answer');
-await page.click('.option:has-text("Something else")');
+await page.click('.option-wrap:not(.own) .option:has-text("Something else")');
 await page.fill('.option-wrap.on textarea', 'Restart at 10:15, after the journals are posted');
 await page.locator('.option-wrap.on textarea').blur();
 await page.click('input.switch');

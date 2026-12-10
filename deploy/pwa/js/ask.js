@@ -359,11 +359,13 @@ function answerForm(ask, cur, spec, ctx) {
       // The person's own answer, when none of the options says it.
       const own = h('textarea', { rows: 3, placeholder: 'Type your own answer', maxlength: 4000, class: 'opt-text own-text', 'aria-label': 'Your own answer' });
       texts.set(OWN, own);
+      // Never two rows that read the same: the Ask may offer its own "Something else".
+      const dup = opts.some((o) => /^something else$/i.test(String(o.label).trim()));
       const ownRow = h('button', { type: 'button', class: 'option', role: 'radio', onclick: () => { if (sel !== OWN) haptic(); sel = OWN; paint(); own.focus(); } },
         h('span', { class: 'radio', 'aria-hidden': 'true' }),
         h('span', { class: 'option-text' },
-          h('span', { class: 'option-label' }, 'Something else'),
-          h('span', { class: 'desc' }, 'None of these: type your own answer')));
+          h('span', { class: 'option-label' }, dup ? 'Type your own answer' : 'Something else'),
+          h('span', { class: 'desc' }, dup ? 'In your own words, instead of these' : 'None of these: type your own answer')));
       list.append(h('div', { class: 'option-wrap own', dataset: { id: OWN } }, ownRow, h('div', { class: 'option-more' }, own)));
       inputs.append(list, ta0);
       paint();
