@@ -113,7 +113,9 @@ input, textarea, select {
   -webkit-user-select: text; user-select: text; -webkit-appearance: none; appearance: none;
   transition: box-shadow .15s;
 }
-input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 2px var(--accent); }
+/* iOS marks the field being typed in with its caret alone; the ring is for a pointer and keyboard. */
+@media (hover: hover) { input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 2px var(--accent); } }
+@media (hover: none) { input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 0; } }
 textarea { resize: none; display: block; line-height: 1.35; }
 ::placeholder { color: var(--ink-3); opacity: 1; }
 .field { display: flex; flex-direction: column; gap: 6px; font-size: .78rem; font-weight: 600; color: var(--ink-2); text-align: left; }
@@ -378,12 +380,10 @@ details .facts { box-shadow: none; border-top: 1px solid var(--line); border-rad
 .option-more { display: none; padding: 0 16px 14px 53px; }
 .option-wrap.on .option-more { display: block; animation: reveal .3s var(--ease); }
 .option-more textarea, .standing-more textarea, .sheet textarea, .sheet input { background: var(--fill); box-shadow: none; border-radius: 14px; }
-.option-more textarea:focus, .standing-more textarea:focus, .sheet textarea:focus { box-shadow: 0 0 0 2px var(--accent); }
 @keyframes reveal { from { opacity: 0; transform: translateY(-6px); } }
 
 .amount { display: flex; align-items: baseline; gap: 10px; background: var(--surface); border-radius: 22px; box-shadow: var(--shadow); padding: 8px 18px; }
-.amount:focus-within { box-shadow: 0 0 0 2px var(--accent); }
-.currency { font-size: 1.1rem; font-weight: 650; color: var(--ink-3); }
+.currency { font-size: 1.1rem; font-weight: 650; color: var(--ink-2); }
 .hero-input { font-size: 2rem; font-weight: 750; letter-spacing: -.025em; font-variant-numeric: tabular-nums; min-height: 64px; }
 .amount .hero-input { background: none; box-shadow: none; padding: 8px 0; }
 
@@ -524,7 +524,6 @@ main.welcome { justify-content: space-between; align-items: stretch; max-width: 
 .cell input:not([type=checkbox]), .cell select {
   width: auto; min-height: 36px; padding: 6px 11px; border-radius: 10px; background: var(--fill); box-shadow: none; font-size: .94rem; text-align: right; flex: none; max-width: 58%;
 }
-.cell input:focus:not([type=checkbox]), .cell select:focus, .cell textarea:focus { box-shadow: 0 0 0 2px var(--accent); }
 .cell input[type=number] { width: 78px; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
 .cell input[type=number]::-webkit-inner-spin-button { display: none; }
 .cell input[type=text], .cell input:not([type]) { width: 46%; }
