@@ -40,6 +40,9 @@ await d1.page.screenshot({ path: shots + '02-setup.png' });
 await d1.page.click('button:has-text("Create a passkey"):not([disabled])');
 await d1.page.waitForSelector('nav.tabs');
 log('device 1 verified, inbox shown:', await d1.page.textContent('main'));
+// "What's new" opens once, shortly after the app starts, while whats-new.json has items: dismiss it
+// before the test taps anything, or it covers the tap.
+await d1.page.locator('.sheet-wrap .whats-new').waitFor({ timeout: 3000 }).then(() => d1.page.click('.sheet-wrap button:has-text("Got it")'), () => {});
 
 const waiting = (n, timeout = 15000) => d1.page.waitForSelector(`.lists[data-open="${n}"]`, { timeout });
 
