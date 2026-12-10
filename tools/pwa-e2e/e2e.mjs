@@ -71,6 +71,8 @@ const note = (t) => d1.page.fill('textarea.note:visible', t);
 const hasNote = (s, t) => { if (s.responses?.[0]?.value?.text !== t) throw new Error('note missing: ' + JSON.stringify(s.responses?.[0]?.value)); };
 
 await open(q); await d1.page.screenshot({ path: shots + '04-question.png', fullPage: true });
+// The Ask offers its own "Something else": the app's own-answer row must not read the same.
+if ((await d1.page.textContent('.option-wrap.own .option-label')).trim() !== 'Type your own answer') throw new Error('own row repeats the Ask\u2019s "Something else"');
 await note('Only if nobody is posting');
 await d1.page.click(primary);
 await waiting(5);
@@ -85,6 +87,9 @@ s = await state(ap); log('approval:', s.state, JSON.stringify(s.responses?.[0]?.
 hasNote(s, 'Pay it from the Capitec account');
 
 await open(am); await d1.page.screenshot({ path: shots + '06-amount-test.png', fullPage: true });
+// The amount and the note are separate cards, spaced like every other answer.
+{ const [a, b] = await Promise.all(['.amount', '.std-answer > textarea'].map((sel) => d1.page.locator(sel).first().boundingBox()));
+  if (b.y - (a.y + a.height) < 8) throw new Error('amount and note touch: ' + (b.y - a.y - a.height)); }
 await d1.page.fill('input[inputmode=decimal]', '19000');
 await note('Excluding VAT');
 await d1.page.click(primary);

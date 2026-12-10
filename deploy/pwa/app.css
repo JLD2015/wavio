@@ -360,7 +360,7 @@ details pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding
 details .facts { box-shadow: none; border-top: 1px solid var(--line); border-radius: 0 0 20px 20px; }
 
 /* Answering */
-.answer, .inputs { display: flex; flex-direction: column; gap: 10px; }
+.answer, .inputs, .std-answer, .own-answer { display: flex; flex-direction: column; gap: 10px; }
 .options { background: var(--surface); border-radius: 22px; box-shadow: var(--shadow); overflow: hidden; }
 .option-wrap + .option-wrap, .check-option + .check-option { border-top: 1px solid var(--line); }
 .option {
