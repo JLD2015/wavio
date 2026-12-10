@@ -143,6 +143,24 @@ await d1.page.waitForTimeout(1500);
 s = await state(ob); log('own answer (confirm):', s.state, JSON.stringify(s.responses?.[0]?.value));
 if (JSON.stringify(s.responses?.[0]?.value) !== '{"text":"Keep 30 days, then archive to B2"}') throw new Error('confirm own answer wrong');
 
+// A request ("I've done it"): typing turns the button into "Send my answer",
+// which sends {text} alone, never done:true.
+const od = await putAsk({ kind: 'request', topic: 'accounting/bank', title: 'Download the OVHcloud invoice into Invoice Filing', answer: { type: 'done' } });
+await d1.page.waitForSelector(`a[href="#/ask/${od.id}"]`, { timeout: 40000 });
+await open(od);
+if ((await d1.page.textContent(primary)).trim() !== 'I’ve done it') throw new Error('done: primary label ' + await d1.page.textContent(primary));
+if (await d1.page.isVisible('button.own-switch')) throw new Error('done: own-answer switch shown');
+await d1.page.fill('textarea.note:visible', 'Scan my emails to find this invoice');
+if ((await d1.page.textContent(primary)).trim() !== 'Send my answer') throw new Error('done typed: primary label ' + await d1.page.textContent(primary));
+await d1.page.screenshot({ path: shots + '08d-own-done.png', fullPage: true });
+await d1.page.fill('textarea.note:visible', '');
+if ((await d1.page.textContent(primary)).trim() !== 'I’ve done it') throw new Error('done cleared: primary label not restored');
+await d1.page.fill('textarea.note:visible', 'Scan my emails to find this invoice');
+await d1.page.click(primary);
+await d1.page.waitForTimeout(1500);
+s = await state(od); log('own answer (done):', s.state, JSON.stringify(s.responses?.[0]?.value));
+if (JSON.stringify(s.responses?.[0]?.value) !== '{"text":"Scan my emails to find this invoice"}') throw new Error('done own answer wrong');
+
 // Request: ask back, with a standing rule on a later answer.
 await open(rq);
 // Sheets follow a finger down: a short drag springs back, a long one closes.
