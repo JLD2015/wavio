@@ -42,8 +42,9 @@ screen, light and dark, are in [`docs/screenshots/`](../../docs/screenshots/).
   Face ID"). The recommended answer is already selected, so agreeing is one tap. Ask back,
   Later and Decline sit under it and open bottom sheets.
 - **It behaves like an app.** Screens push and pop, tabs cross-fade (View Transitions), sheets
-  slide up and stay above the keyboard, the text follows the size set in iOS (Dynamic Type),
-  nothing selects, zooms or flashes on a tap, switches and answers tick the Taptic Engine
+  slide up, follow a finger down to close and stay above the keyboard, the text follows the size set in iOS (Dynamic Type),
+  nothing selects, zooms or flashes on a tap, a text field shows its caret and no web focus ring on
+  a touch screen, small text is in Apple's secondary label colour (4.5:1 or better), switches and answers tick the Taptic Engine
   where Safari allows it, and all of it follows light and dark mode and Reduce Motion.
 
 `tools/pwa-icons.mjs` redraws the icons in `icons/` from the mark (a wave carrying a dot):
