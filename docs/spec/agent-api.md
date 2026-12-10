@@ -137,8 +137,15 @@ Every event has an `id` (a new ULID) and a `type`. Events are idempotent by `id`
 | --- | --- | --- | --- |
 | `update` | any of `title`, `detail`, `facts`, `urgency`, `expires`, `not_before` | before it is answered | The Ask changes in place; raising urgency re-notifies. The action can't change: withdraw and ask again |
 | `follow_up` | `title`, `answer`, optional `detail`, `facts`, `recommendation` | `answered` | One more question on the same card (the person asked back, or the answer was unclear). State `input_required`; the person's next response sets `follow_up` to this event's id |
-| `withdraw` | optional `reason`, `superseded_by` (the replacing Ask's id) | any open state | `withdrawn`. The person's card shows it is no longer needed |
+| `withdraw` | optional `reason`, `superseded_by` (the replacing Ask's id) | any open state | `withdrawn`. The Ask leaves the inbox, its notification is taken off the person's devices, and its card shows it is no longer needed, with the reason |
 | `resolve` | `text` (what was done, required), `result` (`done`, `not_done`, `partly_done`; default `done`), `response` (the response acted on) | any open state | `resolved`. Close every Ask you acted on, and requests once your own check confirms the thing was done |
+
+**Withdraw what no longer needs the person.** An agent SHOULD check its open Asks at the
+start of each run and withdraw any that the world has overtaken: the person did the thing
+themselves (replied to the email, paid the bill), the condition behind an alert is over, or
+the question no longer applies. The `reason` says what changed, in a short sentence the
+person will read ("You replied to Anna yourself at 06:40"). An Ask the person has already
+answered is not withdrawn: act on the answer, or `resolve` it saying why it was not needed.
 
 Each returns `201` with the Ask view and its `log`, or `200` for a retried event.
 `409 closed` if the Ask is already `resolved`, `expired` or `withdrawn`.

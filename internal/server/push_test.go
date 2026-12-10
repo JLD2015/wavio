@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/jld2015/wavio/internal/ids"
 	"github.com/jld2015/wavio/internal/model"
 )
 
@@ -52,5 +53,44 @@ func TestNotificationPreview(t *testing.T) {
 	}
 	if p := e.srv.preview(ctx, pushJob{ask: plain}); p != nil {
 		t.Fatalf("generic preview %+v", p)
+	}
+}
+
+// A withdrawn Ask takes its notification away: the devices get a "closed"
+// wake-up naming the Ask (and nothing else), with the new open count.
+func TestWithdrawClosesNotification(t *testing.T) {
+	e := newEnv(t)
+	agent := "otto.accounting@fernhill.example"
+	tok := e.agent(agent, "Otto (accounting)")
+	phone := e.signIn("Sam's iPhone")
+	phone.enroll()
+	if code := e.do("PUT", "/client/v1/pushers", phone.token, map[string]any{"kind": "gateway", "app_id": "a", "pushkey": "k", "url": e.gw.URL}, nil); code != 200 {
+		t.Fatalf("pusher %d", code)
+	}
+	q := e.question(agent)
+	if code := e.do("PUT", "/agent/v1/asks/"+q.ID, tok, q, nil); code != 201 {
+		t.Fatalf("create %d", code)
+	}
+	if n := e.nextPush(t); n.Notification.Event != "ask" {
+		t.Fatalf("first push %+v", n.Notification)
+	}
+	var v AskView
+	if code := e.do("POST", "/agent/v1/asks/"+q.ID+"/events", tok, map[string]any{"id": ids.NewULID(), "type": "withdraw", "reason": "You replied to the email yourself"}, &v); code != 201 || v.State != "withdrawn" {
+		t.Fatalf("withdraw %d %s", code, v.State)
+	}
+	n := e.nextPush(t)
+	if n.Notification.Event != "closed" || n.Notification.Ask != q.ID || n.Notification.Counts["open"] != 0 {
+		t.Fatalf("closed push %+v", n.Notification)
+	}
+	// The app's sync shows it withdrawn, with the reason.
+	s := phone.sync("")
+	for _, a := range s.Asks {
+		if a.ID == q.ID && (a.State != "withdrawn" || a.Withdrawal == nil || a.Withdrawal.Reason != "You replied to the email yourself") {
+			t.Fatalf("synced %+v", a)
+		}
+	}
+	// A second withdraw is refused: the Ask is closed.
+	if code := e.do("POST", "/agent/v1/asks/"+q.ID+"/events", tok, map[string]any{"id": ids.NewULID(), "type": "withdraw"}, nil); code != 409 {
+		t.Fatalf("second withdraw %d", code)
 	}
 }

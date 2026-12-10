@@ -38,8 +38,8 @@ Authorization: Bearer <token>        (only if the gateway is configured with one
 
 | Field | Values |
 | --- | --- |
-| `event` | `ask` (a new Ask or follow-up to show), `reminder` (an unanswered Ask, again), `sync` (something changed: update the badge; no alert) |
-| `ask` | The Ask's id; empty for `sync` |
+| `event` | `ask` (a new Ask or follow-up to show), `reminder` (an unanswered Ask, again), `closed` (the Ask was withdrawn or expired: remove its notification; no alert), `sync` (something changed: update the badge; no alert) |
+| `ask` | The Ask's id (for `ask`, `reminder` and `closed`); empty for `sync` |
 | `urgency` | `low`, `normal`, `critical` |
 | `counts.open` | The badge |
 | `devices` | Up to 100: the pushers the server holds for this person's verified devices on this gateway |
@@ -57,7 +57,8 @@ An unknown `app_id` is also rejected. `GET /_hilp/push/v1/healthz` answers `ok`.
 
 - **APNs** (HTTP/2, token authentication with the publisher's `.p8` key): see the Client API,
   section 9, for the payload. `apns-push-type` is `alert` with priority 10 (5 for `low`), or
-  `background` with priority 5 for `sync`; `apns-collapse-id` is the Ask id; it expires
+  `background` with priority 5 for `sync` and `closed` (the app removes the notification
+  whose `thread-id`/identifier is the Ask id); `apns-collapse-id` is the Ask id; it expires
   after 24 hours. A `410`, `BadDeviceToken`, `Unregistered` or `DeviceTokenNotForTopic`
   rejects the key.
 - **FCM** (HTTP v1 with a service account): a data-only message, priority `high` for
