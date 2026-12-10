@@ -553,7 +553,6 @@ function deliveryForm(s, setEditing) {
   const num = (v, min, max, label) => h('input', { type: 'number', inputmode: 'numeric', min, max, value: v ?? '', 'aria-label': label });
   const rem = num(s.reminder_hours, 1, 720, 'Remind me every, in hours');
   const esc = num(s.escalate_after, 0, 100, 'Reminders before low becomes normal');
-  const lim = num(s.daily_limit, 0, 1000, 'Most asks per agent per day');
   const off = num(s.offline_alert_hours, 1, 168, 'Hours of server silence before a warning');
   const lock = h('select', { 'aria-label': 'Lock screen shows' }, h('option', { value: 'generic', selected: s.lock_screen === 'generic' }, 'Hide everything'), h('option', { value: 'title', selected: s.lock_screen === 'title' }, 'Show who and what'));
   const save = h('button', { class: 'primary big', type: 'submit' }, 'Save changes');
@@ -572,8 +571,7 @@ function deliveryForm(s, setEditing) {
       h('label', { class: 'cell' }, h('span', { class: 'cell-text' }, h('span', null, 'Time zone')), tz)),
     group('Reminders',
       h('label', { class: 'cell' }, h('span', { class: 'cell-text' }, h('span', null, 'Remind me every'), h('span', { class: 'desc' }, 'Hours between reminders')), rem),
-      h('label', { class: 'cell' }, h('span', { class: 'cell-text' }, h('span', null, 'Raise low to normal'), h('span', { class: 'desc' }, 'After this many reminders')), esc),
-      h('label', { class: 'cell' }, h('span', { class: 'cell-text' }, h('span', null, 'Daily limit per agent'), h('span', { class: 'desc' }, 'Most asks an agent may send a day')), lim)),
+      h('label', { class: 'cell' }, h('span', { class: 'cell-text' }, h('span', null, 'Raise low to normal'), h('span', { class: 'desc' }, 'After this many reminders')), esc)),
     group('Privacy and safety',
       h('label', { class: 'cell' }, h('span', { class: 'cell-text' }, h('span', null, 'Lock screen'), h('span', { class: 'desc' }, 'Payments and private facts stay hidden')), lock),
       h('label', { class: 'cell' }, h('span', { class: 'cell-text' }, h('span', null, 'Warn if the server is silent'), h('span', { class: 'desc' }, 'Hours without an answer from it')), off)),
@@ -590,7 +588,6 @@ function deliveryForm(s, setEditing) {
       breakthrough: bt.filter(([, cb]) => cb.checked).map(([u]) => u),
       reminder_hours: rem.valueAsNumber,
       escalate_after: esc.valueAsNumber,
-      daily_limit: lim.valueAsNumber,
       lock_screen: lock.value,
       offline_alert_hours: off.valueAsNumber,
     };
@@ -643,15 +640,11 @@ function agentsSection(agents) {
     const allowed = toggle({ checked: a.allowed, 'aria-label': 'Allow ' + (a.agent.name || a.agent.id) });
     allowed.addEventListener('change', () => api.call('PATCH', '/agents/' + encodeURIComponent(a.agent.id), { allowed: allowed.checked })
       .then(() => sync.restart()).catch((e) => { allowed.checked = !allowed.checked; toast(e.message, 'error'); }));
-    const limit = h('input', { type: 'number', inputmode: 'numeric', min: 0, max: 1000, placeholder: 'Default', value: a.daily_limit ?? '', 'aria-label': 'Asks per day' });
-    limit.addEventListener('change', () => api.call('PATCH', '/agents/' + encodeURIComponent(a.agent.id), { daily_limit: limit.value === '' ? null : limit.valueAsNumber })
-      .then(() => toast('Saved.')).catch((e) => toast(e.message, 'error')));
     return [
       h('label', { class: 'cell' },
         h('span', { class: 'cell-icon' }, icon('agent')),
         h('span', { class: 'cell-text' }, h('span', null, a.agent.name || a.agent.id), h('span', { class: 'desc clip' }, a.agent.id, a.enabled === false ? ' · disabled by the operator' : '')),
         allowed),
-      h('label', { class: 'cell sub' }, h('span', { class: 'cell-text' }, h('span', null, 'Asks per day')), limit),
     ];
   }));
 }

@@ -576,7 +576,6 @@ revokes one.
   "breakthrough": ["critical"],
   "reminder_hours": 24,
   "escalate_after": 5,
-  "daily_limit": 10,
   "lock_screen": "title",
   "offline_alert_hours": 6
 }
@@ -587,14 +586,14 @@ revokes one.
 | `timezone`, `quiet_hours` | No Ask is released or pushed in quiet hours (`null` for none), unless its urgency is listed in `breakthrough` |
 | `reminder_hours` | An unanswered Ask is pushed again this often (outside quiet hours) |
 | `escalate_after` | After this many reminders, a `low` Ask is raised to `normal` |
-| `daily_limit` | Asks per agent per local day (alerts don't count); an agent can override in `agents` |
 | `lock_screen` | `title` (the default): Web Push carries the agent's name, the Ask's kind and its title, unless the Ask is private (section 9); `generic`: notifications say only "Something is waiting" |
 | `offline_alert_hours` | Section 4 |
 
 **Agents** the person has allowed: `GET /client/v1/agents` →
-`{"agents": [{"agent": {"id", "name", "operator"}, "allowed": true, "daily_limit": null, "enabled": true}]}`.
-`PATCH /client/v1/agents/{agent id}` with `{"allowed": false}` stops an agent from asking;
-`{"daily_limit": 3}` or `null` sets its limit. (Adding an agent is the operator's job:
+`{"agents": [{"agent": {"id", "name", "operator"}, "allowed": true, "enabled": true}]}`.
+`PATCH /client/v1/agents/{agent id}` with `{"allowed": false}` stops an agent from asking.
+There is no limit on how many Asks an agent may send: the person controls an agent by
+allowing or stopping it. (Adding an agent is the operator's job:
 `hilpd agent add`.)
 
 **Policies** (standing rules): `GET /client/v1/policies` →

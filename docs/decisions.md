@@ -77,8 +77,12 @@ each. Each can be revisited while the protocol is a draft.
 - **Attachments** (formal reports as documents) are not in this version; `detail` holds up to
   20,000 characters of text. A document extension is the next step before the reports move.
 - **Defaults** are: time zone Africa/Johannesburg, quiet hours
-  23:00 to 07:00, only critical breaks through, 10 Asks a day per agent, the app's offline
+  23:00 to 07:00, only critical breaks through, the app's offline
   alert after 6 hours.
+- **No daily limit on Asks** (owner, 2026-12-10: "we need to lift this limit. There
+  shouldn't be one", "This shouldn't be a setting."): an agent may send as many Asks as it
+  needs; the person controls an agent by allowing or stopping it. The 10-a-day default, the
+  setting and the per-agent override were removed; `daily_limit` sent by older apps is ignored.
 - **The first account is set up from a phone.** While a server has no account, `hilpd serve`
   logs a one-time setup link, and `hilpd setup-link [address]` makes one on demand. A link is
   a 256-bit token kept only as its hash, works once, for 30 minutes, and is used up only by

@@ -778,13 +778,19 @@ func (s *Server) clientPutSettings(w http.ResponseWriter, r *http.Request, c *cl
 		writeProblem(w, p)
 		return
 	}
-	var st Settings
+	// daily_limit is accepted and ignored: there is no daily limit any more,
+	// and apps that cached the old settings still send it.
+	var in struct {
+		Settings
+		DailyLimit json.RawMessage `json:"daily_limit"`
+	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&st); err != nil {
+	if err := dec.Decode(&in); err != nil {
 		problem(w, 400, "bad_json", err.Error())
 		return
 	}
+	st := in.Settings
 	if err := st.validate(); err != nil {
 		problem(w, 422, "invalid", err.Error())
 		return
@@ -802,14 +808,13 @@ func (s *Server) clientPutSettings(w http.ResponseWriter, r *http.Request, c *cl
 }
 
 type grantView struct {
-	Agent      AgentInfo `json:"agent"`
-	Allowed    bool      `json:"allowed"`
-	DailyLimit *int      `json:"daily_limit"`
-	Enabled    bool      `json:"enabled"`
+	Agent   AgentInfo `json:"agent"`
+	Allowed bool      `json:"allowed"`
+	Enabled bool      `json:"enabled"`
 }
 
 func (s *Server) grants(ctx context.Context, principal string) ([]grantView, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT g.agent, a.display_name, g.allowed, g.daily_limit, a.enabled FROM grants g JOIN agents a ON a.id = g.agent WHERE g.principal = ? ORDER BY g.agent`, principal)
+	rows, err := s.db.QueryContext(ctx, `SELECT g.agent, a.display_name, g.allowed, a.enabled FROM grants g JOIN agents a ON a.id = g.agent WHERE g.principal = ? ORDER BY g.agent`, principal)
 	if err != nil {
 		return nil, err
 	}
@@ -817,13 +822,8 @@ func (s *Server) grants(ctx context.Context, principal string) ([]grantView, err
 	out := []grantView{}
 	for rows.Next() {
 		var g grantView
-		var lim sql.NullInt64
-		rows.Scan(&g.Agent.ID, &g.Agent.Name, &g.Allowed, &lim, &g.Enabled)
+		rows.Scan(&g.Agent.ID, &g.Agent.Name, &g.Allowed, &g.Enabled)
 		g.Agent.Operator = model.Operator(g.Agent.ID)
-		if lim.Valid {
-			n := int(lim.Int64)
-			g.DailyLimit = &n
-		}
 		out = append(out, g)
 	}
 	return out, rows.Err()
@@ -838,8 +838,7 @@ func (s *Server) clientAgents(w http.ResponseWriter, r *http.Request, c *clientC
 	writeJSON(w, 200, map[string]any{"agents": g})
 }
 
-// clientPatchAgent lets the principal stop an agent from asking, or change
-// its daily limit (null restores the default from settings).
+// clientPatchAgent lets the principal stop an agent from asking.
 func (s *Server) clientPatchAgent(w http.ResponseWriter, r *http.Request, c *clientCtx) {
 	raw, p := readBody(w, r)
 	if p != nil {
@@ -867,13 +866,9 @@ func (s *Server) clientPatchAgent(w http.ResponseWriter, r *http.Request, c *cli
 				}
 				t.ExecContext(t.ctx, `UPDATE grants SET allowed = ? WHERE principal = ? AND agent = ?`, b, c.Principal, id)
 			case "daily_limit":
-				var lim *int
-				if json.Unmarshal(v, &lim) != nil || (lim != nil && (*lim < 1 || *lim > 1000)) {
-					return &model.Problem{Status: 422, Code: "invalid", Detail: "daily_limit is 1 to 1000, or null"}
-				}
-				t.ExecContext(t.ctx, `UPDATE grants SET daily_limit = ? WHERE principal = ? AND agent = ?`, lim, c.Principal, id)
+				// Ignored: there is no daily limit any more (old apps may still send it).
 			default:
-				return &model.Problem{Status: 422, Code: "invalid", Detail: "only allowed and daily_limit can change"}
+				return &model.Problem{Status: 422, Code: "invalid", Detail: "only allowed can change"}
 			}
 		}
 		return t.principalEvent(c.Principal, "agents", c.Device, map[string]any{"changed": id})

@@ -111,8 +111,7 @@ func (s *Server) agentPutAsk(w http.ResponseWriter, r *http.Request, ag *agentCt
 			return p
 		}
 		var allowed int
-		var limit sql.NullInt64
-		err := t.QueryRowContext(t.ctx, `SELECT allowed, daily_limit FROM grants WHERE principal = ? AND agent = ?`, ask.Principal, ag.ID).Scan(&allowed, &limit)
+		err := t.QueryRowContext(t.ctx, `SELECT allowed FROM grants WHERE principal = ? AND agent = ?`, ask.Principal, ag.ID).Scan(&allowed)
 		if errors.Is(err, sql.ErrNoRows) || (err == nil && allowed == 0) {
 			return &model.Problem{Status: 403, Code: "not_allowed", Detail: "the principal has not allowed this agent to ask"}
 		} else if err != nil {
@@ -121,20 +120,6 @@ func (s *Server) agentPutAsk(w http.ResponseWriter, r *http.Request, ag *agentCt
 		st, err := t.settings(ask.Principal)
 		if err != nil {
 			return err
-		}
-		if ask.Kind != "alert" {
-			max := st.DailyLimit
-			if limit.Valid {
-				max = int(limit.Int64)
-			}
-			var n int
-			if err := t.QueryRowContext(t.ctx, `SELECT COUNT(*) FROM asks WHERE principal = ? AND agent = ? AND kind != 'alert' AND created_at >= ?`,
-				ask.Principal, ag.ID, ts(st.DayStart(now))).Scan(&n); err != nil {
-				return err
-			}
-			if n >= max {
-				return &model.Problem{Status: 429, Code: "rate_limited", Detail: "the principal's daily limit for this agent is " + strconv.Itoa(max)}
-			}
 		}
 		body, _ := json.Marshal(ask)
 		a := &askRow{ID: ask.ID, Agent: ag.ID, Principal: ask.Principal, Body: string(body), BodyHash: hash, Kind: ask.Kind, Mode: ask.Mode,

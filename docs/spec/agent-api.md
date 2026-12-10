@@ -100,8 +100,7 @@ Answers:
   hours. The server pushes the person's devices when it delivers.
 - `200` if this exact Ask exists (a retry); `422 idempotency_mismatch` if the id is taken
   with another body.
-- `403 not_allowed` if the principal has not allowed this agent; `429 rate_limited` past the
-  principal's daily limit for the agent (alerts don't count); `422` for anything invalid,
+- `403 not_allowed` if the principal has not allowed this agent; `422` for anything invalid,
   with the reason in `detail`.
 
 ### The action digest
