@@ -1,2 +1,2 @@
-{"id": "2026-12-10-own-answer", "date": "2026-12-10", "title": "What’s new",
- "items": [{"title": "Type your own answer", "detail": "When none of the suggested answers fits, choose “Something else” (or “Type your own answer”) and say it in your own words. The agent gets exactly what you typed."}]}
+{"id": "2026-12-10-own-answer-withdrawn", "date": "2026-12-10", "title": "What’s new",
+ "items": [{"title": "Type your own answer", "detail": "When none of the suggested answers fits, choose “Something else” (or “Type your own answer”) and say it in your own words. The agent gets exactly what you typed."}, {"title": "Questions that are no longer needed go away", "detail": "When an assistant finds a question has been dealt with (say you answered the email yourself), it withdraws it: it leaves your inbox and its notification is taken off your lock screen. History shows why."}]}

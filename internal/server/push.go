@@ -17,7 +17,7 @@ import (
 // content of an Ask: apps fetch that from the server over TLS.
 type pushJob struct {
 	principal string
-	event     string // "ask", "reminder" or "sync"
+	event     string // "ask", "reminder", "closed" or "sync"
 	ask       string
 	urgency   string
 }
@@ -136,7 +136,9 @@ func (s *Server) sendWebPush(ctx context.Context, p pusher, j pushJob, count int
 	var keys struct{ P256dh, Auth string }
 	json.Unmarshal(p.Data, &keys)
 	msg := map[string]any{"event": j.event, "ask": j.ask, "urgency": j.urgency, "counts": map[string]int{"open": count}, "server": s.cfg.PublicURL}
-	if p := s.preview(ctx, j); p != nil {
+	if j.event == "closed" {
+		// Nothing to preview: the app only takes the Ask's notification away.
+	} else if p := s.preview(ctx, j); p != nil {
 		msg["agent"], msg["kind"] = p.Agent, p.Kind
 		if p.Title != "" {
 			msg["title"] = p.Title

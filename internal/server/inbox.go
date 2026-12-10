@@ -275,6 +275,19 @@ func (t *txn) syncPush(principal string) {
 	t.pushes = append(t.pushes, pushJob{principal: principal, event: "sync", urgency: "low"})
 }
 
+// closedPush tells the person's devices that an Ask they were notified of
+// is no longer needed (withdrawn by its agent, or expired), so the app can
+// take its notification off the lock screen without being opened. Asks that
+// were never released to the apps (held for quiet hours) had no
+// notification, so they need only a sync.
+func (t *txn) closedPush(a *askRow, prev string) {
+	if a.MergedInto == "" && model.Answerable(prev) {
+		t.pushes = append(t.pushes, pushJob{principal: a.Principal, event: "closed", ask: a.ID, urgency: "low"})
+		return
+	}
+	t.syncPush(a.Principal)
+}
+
 // secondaries are Asks merged into a by deduplication.
 func (t *txn) secondaries(a *askRow) ([]*askRow, error) {
 	return queryAsks(t.ctx, t, `merged_into = ? ORDER BY created_at`, a.ID)
@@ -344,6 +357,7 @@ func (s *Server) Tick(ctx context.Context) error {
 			return err
 		}
 		for _, a := range expired {
+			prev := a.State
 			if _, err := t.event(a, "", "state", "server", map[string]any{"reason": "expires passed"}, model.Expired); err != nil {
 				return err
 			}
@@ -351,7 +365,7 @@ func (s *Server) Tick(ctx context.Context) error {
 				if err := t.promote(a); err != nil {
 					return err
 				}
-				t.syncPush(a.Principal)
+				t.closedPush(a, prev)
 			}
 		}
 		held, err := queryAsks(ctx, t, `state IN ('submitted','held') AND merged_into IS NULL`)

@@ -638,7 +638,11 @@ for. The service worker receives this JSON as `event.data.json()`:
  "title": "Close the Fernhill books for November?"}
 ```
 
-`event` is `ask` (new, or released after quiet hours) or `reminder`. `agent` (the agent's
+`event` is `ask` (new, or released after quiet hours), `reminder`, or `closed`: the Ask was
+withdrawn by its agent or expired, so take its notification away (close the notifications
+with its `tag`) and update the badge; a `closed` push carries no `agent`, `kind` or `title`.
+Because every push must show a notification, show one under the Ask's tag, silently, and close
+it at once. The server sends `closed` only for an Ask it had released to the apps. `agent` (the agent's
 display name) and `kind` are present when `settings.lock_screen` is `title`; `title` (the
 Ask's, or its follow-up's) too, unless the Ask is **private**: it has a `sensitive` fact, an
 `action`, or requires assurance `A2`, whose titles tend to name amounts and accounts. Show

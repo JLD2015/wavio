@@ -338,6 +338,7 @@ func (s *Server) agentPostEvent(w http.ResponseWriter, r *http.Request, ag *agen
 			if ev.SupersededBy != "" && !ids.ValidULID(ev.SupersededBy) {
 				return &model.Problem{Status: 422, Code: "invalid", Detail: "superseded_by is an Ask id"}
 			}
+			prev := a.State
 			if _, err := t.event(a, ev.ID, "withdrawn", ag.ID, Withdrawal{ID: ev.ID, Reason: ev.Reason, SupersededBy: ev.SupersededBy}, model.Withdrawn); err != nil {
 				return err
 			}
@@ -346,7 +347,7 @@ func (s *Server) agentPostEvent(w http.ResponseWriter, r *http.Request, ag *agen
 					return err
 				}
 			}
-			t.syncPush(a.Principal)
+			t.closedPush(a, prev)
 		case "resolve":
 			if strings.TrimSpace(ev.Text) == "" || utf8.RuneCountInString(ev.Text) > 4000 {
 				return &model.Problem{Status: 422, Code: "invalid", Detail: "a resolution says what was done: text, 1 to 4000 characters"}

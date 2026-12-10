@@ -1,6 +1,6 @@
 // HILP service worker: the app shell offline, Web Push, notification taps.
 // A classic script (not a module) so every browser with Web Push runs it.
-const VERSION = 'hilp-pwa-9';
+const VERSION = 'hilp-pwa-10';
 const BASE = new URL('./', self.registration.scope).pathname; // "/app/"
 const SHELL = [
   '', 'index.html', 'app.css', 'manifest.webmanifest',
@@ -42,6 +42,7 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = {}; }
   const open = d.counts && typeof d.counts.open === 'number' ? d.counts.open : null;
+  if (d.event === 'closed') { e.waitUntil(closeAsk(d, open)); return; }
   const critical = d.urgency === 'critical';
   const reminder = d.event === 'reminder';
   const { title, body } = notificationText(d, critical, reminder);
@@ -60,6 +61,29 @@ self.addEventListener('push', (e) => {
     self.clients.matchAll({ type: 'window' }).then((cs) => cs.forEach((c) => c.postMessage({ type: 'push', ask: d.ask }))),
   ]));
 });
+
+// The agent withdrew the Ask (it no longer needs an answer), or it expired:
+// take its notification off the lock screen and update the badge. Safari
+// wants a notification for every push, so one is shown under the Ask's tag,
+// silently, which replaces the old one, and is closed at once.
+async function closeAsk(d, open) {
+  const tag = d.ask || 'hilp';
+  try {
+    await self.registration.showNotification('Wavio', {
+      body: 'No longer needed', tag, silent: true, renotify: false,
+      icon: BASE + 'icons/icon-192.png', badge: BASE + 'icons/badge-96.png', data: { ask: d.ask || null, closed: true },
+    });
+  } catch { /* notifications unavailable */ }
+  try {
+    const shown = await self.registration.getNotifications({ tag });
+    shown.forEach((n) => n.close());
+  } catch { /* nothing to close */ }
+  if (open !== null && self.navigator.setAppBadge) {
+    await (open ? self.navigator.setAppBadge(open) : self.navigator.clearAppBadge()).catch(() => {});
+  }
+  const cs = await self.clients.matchAll({ type: 'window' });
+  cs.forEach((c) => c.postMessage({ type: 'push', ask: d.ask }));
+}
 
 // What the notification says. With lock_screen "title" the server sends the
 // agent's name and the Ask's kind, and its title unless the Ask is private
