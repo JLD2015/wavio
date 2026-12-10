@@ -1,27 +1,11 @@
 {
- "id": "2026-12-10-ui",
+ "id": "2026-12-10-own-request",
  "date": "2026-12-10",
  "title": "What’s new",
  "items": [
   {
-   "title": "Swipe a sheet down to close it",
-   "detail": "Ask back, Later, Decline and the other sheets follow your finger down and close, as they do in Apple's apps."
-  },
-  {
-   "title": "Easier-to-read dates, sources and labels",
-   "detail": "The small grey text under each question is darker, so it reads clearly in sunlight and in dark mode."
-  },
-  {
-   "title": "Typing looks like iOS",
-   "detail": "Text boxes no longer get a blue web-style outline while you type; the cursor shows where you are."
-  },
-  {
-   "title": "Easier to tap, even with large text",
-   "detail": "Text buttons such as Turn off are full-size targets, and Ask back, Later and Decline stay readable at the largest text sizes."
-  },
-  {
-   "title": "Your own answer, tidied",
-   "detail": "The box for your own answer is spaced like the others, and a question never shows two rows called “Something else”."
+   "title": "Your own answer on a request",
+   "detail": "When you type in the box under a request, the button changes from “I’ve done it” to “Send my answer” and sends what you typed. Clear the box and it goes back."
   }
  ]
 }

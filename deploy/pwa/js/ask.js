@@ -13,7 +13,9 @@ const ANSWERABLE_KINDS = ['question', 'approval', 'request'];
 // The person's own answer, {text} alone, in place of the offered ones: a
 // "Something else" row on a choice, a switch on these other types.
 const OWN = ':own';
-const OWN_SWITCH = new Set(['confirm', 'multi', 'number', 'amount', 'date', 'form', 'done']);
+// A request ('done') has no switch: its one box is the person's own answer,
+// and the button follows what is in it.
+const OWN_SWITCH = new Set(['confirm', 'multi', 'number', 'amount', 'date', 'form']);
 
 // What the passkey prompt will ask for on this device, for button labels.
 // iPhones with a home button are shorter than 812 points and use Touch ID.
@@ -454,9 +456,24 @@ function answerForm(ask, cur, spec, ctx) {
       break;
     }
     case 'done': {
-      const ta = note();
+      // Typing here is an answer of its own, not a note on "I've done it":
+      // once there is text, the button sends that text and says so.
+      const ta = note('Or type your own answer');
+      ta.setAttribute('aria-label', 'Your own answer, instead of I’ve done it');
       inputs.append(ta);
-      primary('I’ve done it', (b) => send(b, withNote(ta, { done: true })), { glyph: 'check' });
+      const btn = primary('I’ve done it', (b) => {
+        const t = ta.value.trim();
+        send(b, t ? { text: t } : { done: true });
+      }, { glyph: 'check' });
+      let glyph = btn.querySelector('svg');
+      let typed = false;
+      ta.addEventListener('input', () => {
+        const on = !!ta.value.trim();
+        if (on === typed) return;
+        typed = on;
+        btn.setLabel(on ? 'Send my answer' : 'I’ve done it');
+        if (glyph && !a2) { const g = icon(on ? 'send' : 'check'); glyph.replaceWith(g); glyph = g; }
+      });
       break;
     }
     case 'none': {
