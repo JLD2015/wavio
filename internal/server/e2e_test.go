@@ -653,15 +653,12 @@ func TestLimitsAndAccess(t *testing.T) {
 	if code := e.do("PUT", "/agent/v1/asks/"+q.ID, tok, q, nil); code != 403 {
 		t.Fatalf("impersonation: %d", code)
 	}
-	for i := 0; i < 10; i++ {
+	// No daily limit: an agent may ask as often as it needs to.
+	for i := 0; i < 25; i++ {
 		q := e.question("otto.quant@fernhill.example")
 		if code := e.do("PUT", "/agent/v1/asks/"+q.ID, tok, q, nil); code != 201 {
 			t.Fatalf("ask %d: %d", i, code)
 		}
-	}
-	q = e.question("otto.quant@fernhill.example")
-	if code := e.do("PUT", "/agent/v1/asks/"+q.ID, tok, q, nil); code != 429 {
-		t.Fatalf("daily limit: %d", code)
 	}
 	req, _ := http.NewRequest("GET", e.ts.URL+"/agent/v1/me", nil)
 	req.Header.Set("Authorization", "Bearer "+tok)
@@ -672,7 +669,7 @@ func TestLimitsAndAccess(t *testing.T) {
 	}
 	// Disabling an agent withdraws its open Asks.
 	n, err := e.admin.DisableAgent(context.Background(), "otto.quant@fernhill.example")
-	if err != nil || n != 10 {
+	if err != nil || n != 25 {
 		t.Fatalf("disable: %d %v", n, err)
 	}
 	if code := e.do("GET", "/agent/v1/me", tok, nil, nil); code != 401 {

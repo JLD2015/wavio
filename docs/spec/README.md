@@ -67,7 +67,6 @@ Act on `status` and `code`; `detail` is for people and logs.
 | 413 | `too_large` | Body over 256 KiB |
 | 415 | `unsupported_media_type` | Not `application/json` |
 | 422 | `invalid`, `digest_mismatch`, `unsupported_extension`, `unsupported`, `idempotency_mismatch`, `bad_signature`, `assurance_required`, `bad_challenge`, `bad_credential` | The request is well-formed JSON but not valid |
-| 429 | `rate_limited` | The agent reached the principal's daily limit |
 | 500, 503 | `internal`, `unavailable` | Retry later with backoff |
 
 ## The four messages and the states

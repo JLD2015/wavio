@@ -17,7 +17,6 @@ type Settings struct {
 	Breakthrough  []string    `json:"breakthrough"`
 	ReminderHours int         `json:"reminder_hours"`
 	EscalateAfter int         `json:"escalate_after"`
-	DailyLimit    int         `json:"daily_limit"`
 	// LockScreen tells apps what a notification may show before unlocking:
 	// "generic" ("Something is waiting") or "title" (the agent, and the
 	// Ask's title unless it is private: push.go, privateAsk).
@@ -33,7 +32,7 @@ type QuietHours struct {
 }
 
 // DefaultSettings follows the owner's rules: asleep 23:00 to 07:00, only
-// critical breaks through, ten Asks a day per agent, a reminder a day,
+// critical breaks through, a reminder a day,
 // notifications that say who is asking and what (private Asks excepted).
 func DefaultSettings() Settings {
 	return Settings{
@@ -42,7 +41,6 @@ func DefaultSettings() Settings {
 		Breakthrough:      []string{"critical"},
 		ReminderHours:     24,
 		EscalateAfter:     5,
-		DailyLimit:        10,
 		LockScreen:        "title",
 		OfflineAlertHours: 6,
 	}
@@ -69,9 +67,6 @@ func (s *Settings) validate() error {
 	}
 	if s.EscalateAfter < 1 || s.EscalateAfter > 100 {
 		return fmt.Errorf("escalate_after is 1 to 100")
-	}
-	if s.DailyLimit < 1 || s.DailyLimit > 1000 {
-		return fmt.Errorf("daily_limit is 1 to 1000")
 	}
 	if s.LockScreen != "generic" && s.LockScreen != "title" {
 		return fmt.Errorf("lock_screen is generic or title")
@@ -118,9 +113,3 @@ func (s *Settings) Quiet(t time.Time) bool {
 
 // BreaksThrough reports whether an urgency may be delivered in quiet hours.
 func (s *Settings) BreaksThrough(urgency string) bool { return model.In(urgency, s.Breakthrough) }
-
-// DayStart is local midnight of t's day, for daily limits.
-func (s *Settings) DayStart(t time.Time) time.Time {
-	lt := t.In(s.loc())
-	return time.Date(lt.Year(), lt.Month(), lt.Day(), 0, 0, 0, 0, lt.Location())
-}
