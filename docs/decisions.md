@@ -91,3 +91,10 @@ each. Each can be revisited while the protocol is a draft.
   answer type accepts an optional `value.text`, and the app shows a note box on every
   answer, decline and put-off. Before, a choice option took text only if the agent marked it
   `text: optional`, and number, amount, date, form and alert answers took none.
+- **The person can type their own answer** (owner, 2026-12-10: "sometimes the suggested
+  answers don't capture what the answer is supposed to be. There need to be suggested answers
+  or we need to be able to type an answer."): on every answer type, `value` may be
+  `{"text": "…"}` alone, the person's own answer in place of the offered ones. The app shows
+  "Something else" as the last option of a choice and "Type your own answer" on confirm,
+  multi, number, amount, date, form and done answers. A note qualifies an offered answer; an
+  own answer replaces it.

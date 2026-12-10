@@ -10,6 +10,10 @@ const KIND = { question: 'Question', approval: 'Approval', request: 'Request', n
 const URGENCY_RANK = { critical: 0, normal: 1, low: 2 };
 const KNOWN_TYPES = new Set(['confirm', 'choice', 'multi', 'text', 'number', 'amount', 'date', 'form', 'none', 'done']);
 const ANSWERABLE_KINDS = ['question', 'approval', 'request'];
+// The person's own answer, {text} alone, in place of the offered ones: a
+// "Something else" row on a choice, a switch on these other types.
+const OWN = ':own';
+const OWN_SWITCH = new Set(['confirm', 'multi', 'number', 'amount', 'date', 'form', 'done']);
 
 // What the passkey prompt will ask for on this device, for button labels.
 // iPhones with a home button are shorter than 812 points and use Touch ID.
@@ -316,6 +320,12 @@ function answerForm(ask, cur, spec, ctx) {
       const ta0 = note();
       const list = h('div', { class: 'options', role: 'radiogroup' });
       const btn = primary('Choose an answer', (b) => {
+        if (sel === OWN) {
+          const t = texts.get(OWN).value.trim();
+          if (!t) { texts.get(OWN).focus(); toast('Type your answer first.'); return; }
+          send(b, { text: t });
+          return;
+        }
         const o = opts.find((x) => x.id === sel);
         if (!o) { list.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Choose an answer first.'); return; }
         const ta = texts.get(o.id) || ta0;
@@ -330,11 +340,11 @@ function answerForm(ask, cur, spec, ctx) {
           el.firstChild.setAttribute('aria-checked', String(on));
         }
         const o = opts.find((x) => x.id === sel);
-        btn.setLabel(o ? o.label : 'Choose an answer');
-        btn.classList.toggle('idle', !o);
+        btn.setLabel(sel === OWN ? 'Send my answer' : o ? o.label : 'Choose an answer');
+        btn.classList.toggle('idle', !o && sel !== OWN);
         // An option that needs its own text has its own box; every other
         // answer gets the shared note.
-        ta0.hidden = !!(o && texts.has(o.id));
+        ta0.hidden = sel === OWN || !!(o && texts.has(o.id));
       };
       for (const o of opts) {
         const ta = o.text === 'required' ? h('textarea', { rows: 2, placeholder: 'Say what you’d like instead', maxlength: 4000, class: 'opt-text' }) : null;
@@ -346,6 +356,15 @@ function answerForm(ask, cur, spec, ctx) {
             o.description ? h('span', { class: 'desc' }, o.description) : null));
         list.append(h('div', { class: 'option-wrap', dataset: { id: o.id } }, row, ta ? h('div', { class: 'option-more' }, ta) : null));
       }
+      // The person's own answer, when none of the options says it.
+      const own = h('textarea', { rows: 3, placeholder: 'Type your own answer', maxlength: 4000, class: 'opt-text own-text', 'aria-label': 'Your own answer' });
+      texts.set(OWN, own);
+      const ownRow = h('button', { type: 'button', class: 'option', role: 'radio', onclick: () => { if (sel !== OWN) haptic(); sel = OWN; paint(); own.focus(); } },
+        h('span', { class: 'radio', 'aria-hidden': 'true' }),
+        h('span', { class: 'option-text' },
+          h('span', { class: 'option-label' }, 'Something else'),
+          h('span', { class: 'desc' }, 'None of these: type your own answer')));
+      list.append(h('div', { class: 'option-wrap own', dataset: { id: OWN } }, ownRow, h('div', { class: 'option-more' }, own)));
       inputs.append(list, ta0);
       paint();
       break;
@@ -446,14 +465,44 @@ function answerForm(ask, cur, spec, ctx) {
     }
   }
 
+  // Every other answer that offers set answers can be swapped for the
+  // person's own words, {text} alone, when the offered ones don't fit.
+  if (OWN_SWITCH.has(type) && ANSWERABLE_KINDS.includes(ask.kind)) {
+    const std = h('div', { class: 'std-answer' }, [...inputs.childNodes]);
+    const own = h('textarea', { rows: 3, placeholder: 'Type your own answer', maxlength: 4000, class: 'own-text', 'aria-label': 'Your own answer' });
+    const ownWrap = h('div', { class: 'own-answer', hidden: true }, own);
+    const stdPrimaries = primaries.slice();
+    const ownBtn = primary('Send my answer', (b) => {
+      const t = own.value.trim();
+      if (!t) { own.focus(); toast('Type your answer first.'); return; }
+      send(b, { text: t });
+    }, { glyph: 'send' });
+    ownBtn.hidden = true;
+    const link = h('button', { type: 'button', class: 'link own-switch' }, 'None of these fit? Type your own answer');
+    const setOwn = (on) => {
+      std.hidden = on;
+      ownWrap.hidden = !on;
+      ownBtn.hidden = !on;
+      for (const b of stdPrimaries) b.hidden = on;
+      link.textContent = on ? 'Use the suggested answers' : 'None of these fit? Type your own answer';
+      pairing();
+      if (on) own.focus();
+    };
+    link.addEventListener('click', () => { haptic(); setOwn(ownWrap.hidden); });
+    inputs.replaceChildren(std, ownWrap, link);
+  }
+
   const canRule = ANSWERABLE_KINDS.includes(ask.kind) || type === 'unknown';
   const hasInputs = inputs.childNodes.length > 0;
   const el = hasInputs || canRule ? h('section', { class: 'answer-wrap' },
     h('h3', { class: 'label' }, 'Your answer'),
     h('form', { class: 'answer', onsubmit: (e) => e.preventDefault() }, hasInputs ? inputs : null, canRule ? rule.el : null)) : null;
+  const dockPrimary = h('div', { class: 'dock-primary' }, primaries);
+  function pairing() { dockPrimary.classList.toggle('pair', primaries.filter((b) => !b.hidden).length > 1); }
+  pairing();
   const dock = h('div', { class: 'dock' },
     h('div', { class: 'dock-inner' },
-      h('div', { class: 'dock-primary' + (primaries.length > 1 ? ' pair' : '') }, primaries),
+      dockPrimary,
       ANSWERABLE_KINDS.includes(ask.kind) ? secondary(ask, cur, ctx) : null));
   return { el, dock };
 }
