@@ -78,6 +78,14 @@ func TestValues(t *testing.T) {
 		{`{"type":"date"}`, `{"date":"2026-12-31","text":"or the 30th"}`},
 		{`{"type":"form","schema":{"type":"object","properties":{"n":{"type":"integer"}}}}`, `{"fields":{"n":1},"text":"see email"}`},
 		{`{"type":"none"}`, `{"text":"thanks"}`},
+		// The person's own answer, in place of the offered ones, on any type.
+		{`{"type":"choice","options":[{"id":"a","label":"A"}]}`, `{"text":"Neither: I replied to her myself"}`},
+		{`{"type":"multi","options":[{"id":"a","label":"A"}]}`, `{"text":"none of these"}`},
+		{`{"type":"confirm"}`, `{"text":"only on Fridays"}`},
+		{`{"type":"amount","currency":"ZAR"}`, `{"text":"whatever the agent asks"}`},
+		{`{"type":"date"}`, `{"text":"after the holidays"}`},
+		{`{"type":"done"}`, `{"text":"I can't, the shop is closed"}`},
+		{`{"type":"form","schema":{"type":"object","properties":{"n":{"type":"integer"}},"required":["n"]}}`, `{"text":"see my email"}`},
 	}
 	for _, c := range ok {
 		r := &Response{ID: "01JF3Q8Z5W7G2K4M9P6R1T3V5X", Outcome: "answered", Value: json.RawMessage(c.value), At: now}
@@ -98,6 +106,8 @@ func TestValues(t *testing.T) {
 		{num, `{"number":11}`},
 		{spec(`{"type":"form","schema":{"type":"object","properties":{"n":{"type":"integer"}},"required":["n"]}}`), `{"fields":{}}`},
 		{spec(`{"type":"confirm"}`), `{"confirm":true,"extra":1}`},
+		{spec(`{"type":"choice","options":[{"id":"a","label":"A"}]}`), `{"text":"  "}`},
+		{spec(`{"type":"choice","options":[{"id":"a","label":"A"}]}`), `{"text":"` + strings.Repeat("x", 4001) + `"}`},
 	}
 	for _, c := range bad {
 		r := &Response{ID: "01JF3Q8Z5W7G2K4M9P6R1T3V5X", Outcome: "answered", Value: json.RawMessage(c.value), At: now}

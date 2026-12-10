@@ -120,6 +120,9 @@ func ValidateResponse(r *Response, spec *AnswerSpec, now time.Time) *Problem {
 	}
 	switch r.Outcome {
 	case "answered":
+		if ownAnswer(r.Value) {
+			return nil
+		}
 		return validateValue(r.Value, spec)
 	case "declined":
 		var v struct {
@@ -190,6 +193,20 @@ func checkText(text string, mode string, label string) *Problem {
 		return invalid("text is at most 4000 characters")
 	}
 	return nil
+}
+
+// ownAnswer reports whether value is the person's own answer in their own
+// words, {"text": "…"} alone, given in place of the answers the agent offered
+// (owner, 2026-12-10: "sometimes the suggested answers don't capture what the
+// answer is supposed to be"). Any answer type accepts it.
+func ownAnswer(raw json.RawMessage) bool {
+	var v struct {
+		Text string `json:"text"`
+	}
+	if decodeStrict(raw, &v) != nil {
+		return false
+	}
+	return strings.TrimSpace(v.Text) != "" && utf8.RuneCountInString(v.Text) <= 4000
 }
 
 // noteMode is how an answer treats its note (value.text). Every answer may

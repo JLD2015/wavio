@@ -451,6 +451,14 @@ PUT /client/v1/asks/{id}/responses/{response id}
 | `done` (requests) | | `{"done": true}`. The agent still checks for itself before it resolves |
 | unknown | | `{"text": "…"}` |
 
+**The person's own answer.** Whatever the type, `value` may instead be `{"text": "…"}` alone
+(1 to 4000 characters, outcome `answered`): the person's own answer, in their own words, in
+place of the answers the agent offered, for when none of them says what the answer should
+be (owner, 2026-12-10). Apps offer it beside the set answers ("Something else" on a choice,
+"Type your own answer" on the others); a `text` answer and the unknown-type fallback already
+have this shape. On an A2 Ask it is signed like any answer, but it never matches an approving
+option, so it can never authorize the action.
+
 **Every answer may carry a note.** Whatever the type, `value` may add `"text"`, up to 4000
 characters: the person's own words beside the answer ("Approve, but pay it from the Capitec
 account"; "R 18 500, excluding VAT"). Answers are often nuanced, so apps offer a note box on

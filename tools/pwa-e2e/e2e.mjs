@@ -110,6 +110,31 @@ await waiting(1);
 s = await state(al); log('alert:', s.state, JSON.stringify(s.responses?.[0]?.value));
 hasNote(s, 'I restarted Caddy');
 
+// The person's own answer, {text} alone, when no offered answer fits.
+const oc = await putAsk({ kind: 'question', topic: 'personal/inbox', title: 'Reply to Anna about Friday?', recommendation: { option: 'yes', reason: 'She asked twice' },
+  answer: { type: 'choice', options: [{ id: 'yes', label: 'Send the draft' }, { id: 'no', label: 'Don’t reply' }] } });
+const ob = await putAsk({ kind: 'question', topic: 'servers/erpnext', title: 'Keep the logs for 90 days?', recommendation: { value: true, reason: 'Matches the policy' }, answer: { type: 'confirm' } });
+await d1.page.waitForSelector(`a[href="#/ask/${ob.id}"]`, { timeout: 40000 });
+await open(oc);
+await d1.page.click('.option-wrap.own .option');
+if ((await d1.page.textContent(primary)).trim() !== 'Send my answer') throw new Error('choice own: primary label ' + await d1.page.textContent(primary));
+await d1.page.click(primary); // empty: refused, nothing sent
+await d1.page.fill('textarea.own-text:visible', 'I already replied to her myself this morning');
+await d1.page.screenshot({ path: shots + '08b-own-choice.png', fullPage: true });
+await d1.page.click(primary);
+await d1.page.waitForTimeout(1500);
+s = await state(oc); log('own answer (choice):', s.state, JSON.stringify(s.responses?.[0]?.value));
+if (JSON.stringify(s.responses?.[0]?.value) !== '{"text":"I already replied to her myself this morning"}') throw new Error('choice own answer wrong');
+await open(ob);
+await d1.page.click('button.own-switch');
+if (await d1.page.isVisible('button:has-text("Yes")')) throw new Error('confirm buttons still shown in own mode');
+await d1.page.fill('textarea.own-text:visible', 'Keep 30 days, then archive to B2');
+await d1.page.screenshot({ path: shots + '08c-own-confirm.png', fullPage: true });
+await d1.page.click(primary + ':visible');
+await d1.page.waitForTimeout(1500);
+s = await state(ob); log('own answer (confirm):', s.state, JSON.stringify(s.responses?.[0]?.value));
+if (JSON.stringify(s.responses?.[0]?.value) !== '{"text":"Keep 30 days, then archive to B2"}') throw new Error('confirm own answer wrong');
+
 // Request: ask back, with a standing rule on a later answer.
 await open(rq);
 await d1.page.click('button:has-text("Ask back")');
