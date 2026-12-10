@@ -142,6 +142,27 @@ if (JSON.stringify(s.responses?.[0]?.value) !== '{"text":"Keep 30 days, then arc
 
 // Request: ask back, with a standing rule on a later answer.
 await open(rq);
+// Sheets follow a finger down: a short drag springs back, a long one closes.
+await d1.cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+const drag = async (dy) => {
+  const b = await d1.page.locator('.sheet').boundingBox();
+  const x = b.x + b.width / 2, y = b.y + 40;
+  await d1.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 10; i++) { await d1.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + dy * i / 10 }] }); await d1.page.waitForTimeout(30); }
+  const moved = (await d1.page.locator('.sheet').boundingBox()).y - b.y;
+  if (Math.abs(moved - dy) > 2) throw new Error(`the sheet moved ${moved}, the finger ${dy}`);
+  await d1.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await d1.page.waitForTimeout(500);
+};
+await d1.page.click('button:has-text("Later")');
+await d1.page.waitForSelector('.sheet');
+await d1.page.waitForTimeout(500);
+await drag(40);
+if (!(await d1.page.locator('.sheet-wrap').count())) throw new Error('a short drag closed the sheet');
+if ((await d1.page.locator('.sheet').evaluate((e) => e.style.transform)) !== '') throw new Error('the sheet did not spring back');
+await drag(500);
+if (await d1.page.locator('.sheet-wrap').count()) throw new Error('swiping the sheet down did not close it');
+log('sheet: springs back on a short drag, closes on a swipe down');
 await d1.page.click('button:has-text("Ask back")');
 await d1.page.fill('.sheet textarea', 'Which battery type?');
 await d1.page.click('.sheet [data-sheet-primary]');

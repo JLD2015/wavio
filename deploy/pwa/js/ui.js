@@ -39,7 +39,7 @@ export function toast(text, kind = '') {
 }
 
 // A bottom sheet: the app's one kind of dialog. `build(close)` returns its
-// content. Closes on the backdrop, the handle and Escape.
+// content. Closes on the backdrop, the handle, a swipe down and Escape.
 export function sheet(title, build, { label } = {}) {
   const prev = document.activeElement;
   const panel = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': label || title || 'Dialog' });
@@ -61,6 +61,26 @@ export function sheet(title, build, { label } = {}) {
     wrap.style.setProperty('--kb', Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + 'px');
   };
   wrap.firstChild.addEventListener('click', close);
+  // Swipe down to close, as iOS sheets do, once the content is scrolled to its top.
+  let y0 = null, t0 = 0, dy = 0;
+  panel.addEventListener('touchstart', (e) => {
+    y0 = panel.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null;
+    t0 = e.timeStamp; dy = 0;
+  }, { passive: true });
+  panel.addEventListener('touchmove', (e) => {
+    if (y0 === null) return;
+    dy = Math.max(0, e.touches[0].clientY - y0);
+    if (dy) e.preventDefault();
+    panel.style.transition = 'none';
+    panel.style.transform = dy ? `translateY(${dy}px)` : '';
+  }, { passive: false });
+  panel.addEventListener('touchend', (e) => {
+    if (y0 === null) return;
+    y0 = null;
+    if (dy > panel.offsetHeight / 3 || (dy > 30 && dy / (e.timeStamp - t0) > 0.6)) return close();
+    panel.style.transition = '';
+    panel.style.transform = '';
+  });
   append(panel, [h('button', { class: 'sheet-handle', type: 'button', 'aria-label': 'Close', onclick: close }), title ? h('h2', { class: 'sheet-title' }, title) : null, build(close)]);
   document.addEventListener('keydown', onKey);
   window.visualViewport?.addEventListener('resize', lift);
