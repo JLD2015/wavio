@@ -24,7 +24,7 @@ repository's root.
 | Code audit and fixes: audits the whole code base, fixes bugs with tests, merges and deploys to the website server | [`ops/tasks/code-audit.md`](tasks/code-audit.md) | Sundays, 00:43 | "Wavio -> Bug Fixes" |
 | App review and improvement: what to cut, improve or add; makes the changes itself, only big ones wait for the owner's yes | [`ops/tasks/app-review.md`](tasks/app-review.md) | Sundays, 05:37 (the review on the first Sunday of the month; other Sundays finish the month's list) | "Wavio -> App Improvement" |
 | UI and UX polish: makes the app beautiful and native, no bloat | [`ops/tasks/ui-ux.md`](tasks/ui-ux.md) | Saturdays, 23:13 | "Wavio -> UI/UX" |
-| Task review: reads what the three tasks produced and makes their instructions better, a few small changes at a time, each logged and reverted if the next run is worse; never edits itself | [`ops/tasks/task-review.md`](tasks/task-review.md) | every day, 23:47 | "Wavio -> Task Review" |
+| Task review: finds every task in `ops/tasks/` (new ones too), measures every run, and improves every task's instructions, its own included, by experiments: each change has a hypothesis and a baseline, and is kept only if the measurements show it helped | [`ops/tasks/task-review.md`](tasks/task-review.md) | every day, 23:47 | "Wavio -> Task Review" |
 
 UI/UX merges on Saturday night, the code audit reviews and deploys everything merged on Sunday
 morning, the app review builds later on Sunday (deployed the Sunday after), and the task
@@ -42,13 +42,13 @@ Shared references:
 | [`ops/docs/server.md`](docs/server.md) | The website server Wavio runs on: Wavio's parts of it, the gateway and its windows, the house rules |
 | [`ops/docs/gateway.md`](docs/gateway.md) | How a cloud task runs commands on that server through its gateway (no SSH) |
 | [`ops/docs/protocol-changes.md`](docs/protocol-changes.md) | How the tasks change the HILP protocol: compatible or breaking, the spec, server and app, then the agent side |
-| [`ops/docs/review-log.md`](docs/review-log.md) | The task review's record of the changes it made to the three tasks, and how they went |
+| [`ops/review/`](review/) | The task review's measurements: `metrics.md` (the roster and how each metric is counted), `metrics.csv` (one row per run) and `experiments.md` (every change, its hypothesis and verdict) |
 | `ops/notes/<task>/` | Each task's own run notes (its memory; never sent to the owner) |
 
 **Adding a task** (in a session with the owner): a file in `ops/tasks/` with *Read first*,
 *Permissions*, *Owner decisions for this task*, *Run mode* and the steps; a Wavio topic
 (`server/wavio-<name>`, `ops/docs/asks.md`); a row in the table above; a notes folder in
-`ops/notes/`; and its scheduled task in the "Wavio" project, whose prompt says: read
+`ops/notes/` (the task review adds the task to its roster in `ops/review/metrics.md` by itself); and its scheduled task in the "Wavio" project, whose prompt says: read
 `ops/README.md` in `JLD2015/wavio`, then carry out `ops/tasks/<name>.md` as a dry run or a live
 run.
 
@@ -59,7 +59,7 @@ date. Never write a secret into this repository.
 ## Who changes these files
 
 A session with the owner, and the task review (`ops/tasks/task-review.md`, within its
-Permissions). The three other tasks write only their own notes in `ops/notes/`, the facts in
+Permissions and *Fixed core*). The three other tasks write only their own notes in `ops/notes/`, the facts in
 `ops/docs/server.md` (the code audit), and the app's code as their task files allow.
 
 ---
