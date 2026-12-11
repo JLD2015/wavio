@@ -152,7 +152,8 @@ Keep a running log in the scratchpad of what you read and what came back (never 
 - **Wavio.** `python3 ops/tools/wavio.py me` must answer `mira.server@daltoncollective.com`.
   Then `open --topic server/wavio-review`: act once on each answer to a proposal of yours
   (`yes`: make it tonight, as an experiment if it can be measured; `no`: record it under
-  an Experiments row with Status `declined`, never raised again without new evidence; `change`:
+  a line in `ops/notes/task-review/declined.md` (date, proposal, his words), never raised again
+  without new evidence; `change`:
   as he worded it, if clear), and resolve it.
 - **Email.** Check the `MS_GRAPH_*` variables exist (don't print them); fallback alert only.
 
@@ -175,7 +176,7 @@ Then:
   off:** a finding. Nothing you can fix (you never touch scheduled tasks): note it, and if a task
   has missed two due runs, one alert on `server/wavio-review` (dedupe
   `server/wavio-review/roster/<task>`).
-- **A task removed** (its file gone): set its open experiments' rows to `abandoned` (Decision:
+- **A task removed** (its file gone): set its open experiments' rows to `superseded` (Notes:
   `task removed`),
   keep its rows in `metrics.csv`, and drop it from the roster.
 
@@ -238,18 +239,18 @@ For each Experiments row with Status `running` or `extended` whose window has cl
 the number of times the window names, and the late values of step 3 are in, or 7 days have
 passed since its last run):
 
-- **Compute** the primary metric and each guard metric over the window's runs, from
+- **Compute** the primary metric and each guardrail over the window's runs, from
   `metrics.csv`, against the row's Baseline.
 - **The rule** (set before any data, so it can't be bent): **kept** if the primary metric moved
-  the predicted way by at least the experiment's *minimum effect* and no guard metric got worse
-  by more than its *tolerance*; **reverted** otherwise. When the task ran fewer times than the
-  window needs, extend the window **once** (Status `extended`, a dated line in Notes); still
-  short, revert.
-- **Revert** = the row's *Before text* restored exactly, only that change's lines, in tonight's
-  PR (its link in *Revert PR*).
+  the predicted way by at least the row's *Target* and no guardrail got worse by more than its
+  tolerance; **reverted** otherwise. When the task ran fewer times than the
+  window needs, extend the window **once** (Status `extended`, *Evaluate after* moved, a dated
+  line in Notes); still short, revert.
+- **Revert** = that experiment's lines in its *Commit* (the squashed merge in `main`) put back
+  exactly, only those lines (by hand where other changes share the commit or came later), one
+  commit `Revert E<id>: <why, with the numbers>` in tonight's PR (its sha in Notes).
 - **Record** the verdict in the row: Status `kept` or `reverted`, *Result* (the primary metric
-  `baseline -> window`, n runs, and each guard), *Decision* (one sentence: what and why, and
-  what was learned) and *Decided*. A reverted idea is not tried
+  `baseline -> window`, n runs, each guardrail, and what was learned in one line) and *Decided*. A reverted idea is not tried
   again the same way; a different approach needs a new hypothesis.
 
 A defect fix is judged on the task's next run: the step it fixed worked (`kept`), or it didn't
@@ -265,17 +266,18 @@ long as *Fixed core* rule 3 holds:
    don't undo or repeat a change he, a session with him, or an earlier experiment made (a
    reverted one is not tried again the same way).
 2. **Write the experiment** as a new Experiments row *before* the change (`ops/docs/baserow.md`
-   says what goes in each field), Status `running`: id (`E<YYYYMMDD>-<n>`), task, kind, the
-   finding and its evidence, the **hypothesis** ("if the UI task
+   says what goes in each field), Status `running`; its id is `E<row id>`. In it: the task and
+   file, the finding and its evidence, the **hypothesis** ("if the UI task
    asks for X before Y, fewer of its questions will be answered in his own words"), the change in
    one line, the **primary metric**, its **baseline** (mean over the task's last 4 runs, or all
-   it has, at least 2; and the n), the **predicted direction** and **minimum effect** (the change
-   that would count, at least the baseline's run-to-run spread), the **guard metrics** with their
+   it has, at least 2; and the n), the **target** (the predicted direction and minimum effect: the change
+   that would count, at least the baseline's run-to-run spread), the **guardrails** with their
    tolerance (always: run finished, checks passed, the owner's declined share), and the
    **window** (the number of the task's runs to judge on: 2 for a weekly task by default, more
-   for a noisy metric; this task's own: 7 nights), and the exact *Before text* of the lines
-   you will change. Read the row back. A defect fix gets a row too (Kind `defect fix`).
-3. **Make the change**: small, in the file's own style, only what the hypothesis needs.
+   for a noisy metric; this task's own: 7 nights; written as *Evaluate after*). Read the row
+   back. A defect fix gets a row too (Hypothesis `defect fix: ...`).
+3. **Make the change**: small, in the file's own style, only what the hypothesis needs, and
+   commit it alone: `<task>: <what changed> (E<row id>)`, so it can be reverted alone.
 
 **Improving yourself.** Your own file (outside the *Fixed core*) is changed the same way, on
 your own metrics (`ops/review/metrics.md`, *Task review*), for example how fast a quiet night
@@ -291,7 +293,8 @@ and after text in `detail`, `dedupe` `server/wavio-review/proposal/<short-name>`
 **The PR.** One PR on `JLD2015/wavio`, titled `Wavio review <YYYY-MM-DD>: <n> experiments, <r>
 reverts`, a section per change (the experiment id, hypothesis, before and after), with the
 night's rows in `ops/review/`. Review the whole diff once more, then merge it (squash, through
-`gh api`), and write the PR's link and the merge date (*Started*) into each of its rows. If the
+`gh api`), and write into each of its rows the PR's link, the merge date (*Started*) and its
+squashed commit's sha in `main` (*Commit*). If the
 merge is refused, leave the PR open, say so in the notes, and retry it first next night; nothing
 in it counts as started until it is merged (leave *Started* empty until then).
 
