@@ -30,8 +30,9 @@ UI/UX merges on Saturday night, the code audit reviews and deploys everything me
 morning, the app review builds later on Sunday (deployed the Sunday after), and the task
 review judges them all on Sunday night. All four are scheduled tasks in the Claude project
 "Wavio", each run a new thread on the project's environment, "Wavio" (full network, the
-`MS_GRAPH_*` variables, the network secrets for `inbox.wavio.dev` and
-`ops-web.daltoncollective.com`, and this repository).
+`MS_GRAPH_*` variables, the network secrets for `inbox.wavio.dev`,
+`ops-web.daltoncollective.com` and `database.daltoncollective.com` (Baserow token
+`wavio-tasks`, the task review's only), and this repository).
 
 Shared references:
 
@@ -42,7 +43,8 @@ Shared references:
 | [`ops/docs/server.md`](docs/server.md) | The website server Wavio runs on: Wavio's parts of it, the gateway and its windows, the house rules |
 | [`ops/docs/gateway.md`](docs/gateway.md) | How a cloud task runs commands on that server through its gateway (no SSH) |
 | [`ops/docs/protocol-changes.md`](docs/protocol-changes.md) | How the tasks change the HILP protocol: compatible or breaking, the spec, server and app, then the agent side |
-| [`ops/review/`](review/) | The task review's measurements: `metrics.md` (the roster and how each metric is counted), `metrics.csv` (one row per run) and `experiments.md` (every change, its hypothesis and verdict) |
+| [`ops/review/`](review/) | The task review's measurements: `metrics.md` (the roster and how each metric is counted), `metrics.csv` (one row per run) |
+| [`ops/docs/baserow.md`](docs/baserow.md) | Baserow database Wavio: the task review's **Experiments** table (every change, its hypothesis and verdict), its token and how to read and write it |
 | `ops/notes/<task>/` | Each task's own run notes (its memory; never sent to the owner) |
 
 **Adding a task** (in a session with the owner): a file in `ops/tasks/` with *Read first*,

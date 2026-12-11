@@ -39,8 +39,8 @@ everything from this heading down to *Read first*, and the sections *Permissions
 decisions for this task*.
 
 1. **Every change is an experiment** with a hypothesis, a primary metric, guard metrics, a
-   baseline, a prediction and a window, written in `ops/review/experiments.md` *before* it is
-   merged. A change with no measurable prediction is not made. The one exception is a
+   baseline, a prediction and a window, written as its row in Baserow's **Experiments** table
+   (`ops/docs/baserow.md`) *before* it is merged. A change with no measurable prediction is not made. The one exception is a
    **defect fix**: a broken path, command, URL or step number, or a step that failed as
    written, corrected to the real thing. It needs no hypothesis, but it is logged, and it is
    kept only if the step works on the task's next run.
@@ -74,7 +74,9 @@ All in full; if an output is cut off, read the rest before going on.
 - `ops/README.md`
 - **every** file in `ops/tasks/` (what you measure and change; follow only this file)
 - `ops/review/metrics.md` (the metrics and how each is counted), `ops/review/metrics.csv` (the
-  measurements so far) and `ops/review/experiments.md` (every experiment, open and closed)
+  measurements so far)
+- `ops/docs/baserow.md`, then every row of Baserow's **Experiments** table (every experiment,
+  open, closed and declined)
 - `ops/docs/asks.md`, `ops/docs/protocol-changes.md`, `ops/docs/email.md`
 - the newest notes in `ops/notes/task-review/`, if there are any
 - the run notes every task wrote since the last review (step 3), in `ops/notes/<task>/`
@@ -87,8 +89,8 @@ All in full; if an output is cut off, read the rest before going on.
   - edit `ops/README.md`, `ops/docs/asks.md`, `ops/docs/protocol-changes.md` and
     `ops/docs/server.md` for a defect fix or an experiment, never in what the *Fixed core*
     (rule 5) protects;
-  - write `ops/review/` (the metrics, the measurements, the experiments) and
-    `ops/notes/task-review/` freely, within *Fixed core* rule 4;
+  - write `ops/review/` (the metrics and the measurements) and `ops/notes/task-review/`
+    freely, within *Fixed core* rule 4;
   - create `ops/notes/<task>/` for a task new on the roster;
   - write `deploy/pwa/whats-new.json`, as step 9 says;
   - one branch and one pull request a night that changes anything, merged by this run (squash,
@@ -103,6 +105,8 @@ All in full; if an output is cut off, read the rest before going on.
   (`server/wavio*`), with their answers (`python3 ops/tools/wavio.py open --all --days 35`, then
   `get <id>`). Ask, follow up, resolve and withdraw only this task's own Asks
   (`server/wavio-review`). Never answer, resolve or withdraw another task's Ask.
+- **Baserow** (database Wavio, token `wavio-tasks`, `ops/docs/baserow.md`): create, read and
+  update rows of **Experiments**; never delete a row, never change a table or field.
 - **Scheduled tasks:** read only (`list_triggers`, for the roster and each run's `last_run`).
   Never create, change, pause, enable, fire or delete one, this one included.
 - **Email:** none. Graph only for the fallback alert when Wavio can't be used
@@ -121,9 +125,11 @@ All in full; if an output is cut off, read the rest before going on.
   is emailed to him; the measurements and notes are this task's memory, never sent.
 - **Merges need no approval** (owner, 2026-12-08: "You are allowed to automatically merge all
   PRs you don't need to wait for me.").
-- **The measurements live in this repository** (`ops/review/`), not in Baserow, so the task
-  runs with this repository alone (owner, 2026-12-11: "It should be able to run independently
-  of the other repos"; he allowed Baserow changes, but none were needed).
+- **The experiments live in Baserow** (owner, 2026-12-11: "Some of them actually set up an
+  experiments table on Baserow for this. This makes a lot of sense."): one row per experiment in
+  the **Experiments** table of the Baserow database **Wavio**, Wavio's own database and token,
+  so the task still needs no other repository (owner, 2026-12-11: "It should be able to run
+  independently of the other repos"). The per-run measurements stay in `ops/review/metrics.csv`.
 - **Every night at 23:47 SAST** (set-up, 2026-12-11, _not yet confirmed by the owner_):
   scheduled task "Wavio -> Task Review", `CRON_TZ=Africa/Johannesburg 47 23 * * *`, in the
   Claude project "Wavio", each run a new thread on the "Wavio" environment. Late in the day, so
@@ -146,7 +152,7 @@ Keep a running log in the scratchpad of what you read and what came back (never 
 - **Wavio.** `python3 ops/tools/wavio.py me` must answer `mira.server@daltoncollective.com`.
   Then `open --topic server/wavio-review`: act once on each answer to a proposal of yours
   (`yes`: make it tonight, as an experiment if it can be measured; `no`: record it under
-  *Declined* in `ops/review/experiments.md`, never raised again without new evidence; `change`:
+  an Experiments row with Status `declined`, never raised again without new evidence; `change`:
   as he worded it, if clear), and resolve it.
 - **Email.** Check the `MS_GRAPH_*` variables exist (don't print them); fallback alert only.
 
@@ -169,7 +175,8 @@ Then:
   off:** a finding. Nothing you can fix (you never touch scheduled tasks): note it, and if a task
   has missed two due runs, one alert on `server/wavio-review` (dedupe
   `server/wavio-review/roster/<task>`).
-- **A task removed** (its file gone): close its open experiments as `abandoned: task removed`,
+- **A task removed** (its file gone): set its open experiments' rows to `abandoned` (Decision:
+  `task removed`),
   keep its rows in `metrics.csv`, and drop it from the roster.
 
 ### 3. Measure every run since the last review
@@ -227,20 +234,22 @@ hypotheses in step 7.
 
 ### 6. Judge the experiments whose window has closed
 
-For each open experiment in `ops/review/experiments.md` whose window has closed (its task has run
+For each Experiments row with Status `running` or `extended` whose window has closed (its task has run
 the number of times the window names, and the late values of step 3 are in, or 7 days have
 passed since its last run):
 
 - **Compute** the primary metric and each guard metric over the window's runs, from
-  `metrics.csv`, against the baseline written in the experiment.
+  `metrics.csv`, against the row's Baseline.
 - **The rule** (set before any data, so it can't be bent): **kept** if the primary metric moved
   the predicted way by at least the experiment's *minimum effect* and no guard metric got worse
   by more than its *tolerance*; **reverted** otherwise. When the task ran fewer times than the
-  window needs, extend the window **once** (say so); still short, revert.
-- **Revert** = the exact before text from the experiment's PR restored, only that change's
-  lines, in tonight's PR.
-- **Record** the verdict in the experiment's row: `kept` or `reverted`, with the numbers
-  (`baseline -> window`, n runs), and what was learned in one line. A reverted idea is not tried
+  window needs, extend the window **once** (Status `extended`, a dated line in Notes); still
+  short, revert.
+- **Revert** = the row's *Before text* restored exactly, only that change's lines, in tonight's
+  PR (its link in *Revert PR*).
+- **Record** the verdict in the row: Status `kept` or `reverted`, *Result* (the primary metric
+  `baseline -> window`, n runs, and each guard), *Decision* (one sentence: what and why, and
+  what was learned) and *Decided*. A reverted idea is not tried
   again the same way; a different approach needs a new hypothesis.
 
 A defect fix is judged on the task's next run: the step it fixed worked (`kept`), or it didn't
@@ -255,15 +264,17 @@ long as *Fixed core* rule 3 holds:
 1. **Read the history** of the file and passage (`git log -p --since="8 weeks ago" -- <file>`):
    don't undo or repeat a change he, a session with him, or an earlier experiment made (a
    reverted one is not tried again the same way).
-2. **Write the experiment** in `ops/review/experiments.md` *before* the change: id
-   (`E<YYYYMMDD>-<n>`), task, the finding and its evidence, the **hypothesis** ("if the UI task
+2. **Write the experiment** as a new Experiments row *before* the change (`ops/docs/baserow.md`
+   says what goes in each field), Status `running`: id (`E<YYYYMMDD>-<n>`), task, kind, the
+   finding and its evidence, the **hypothesis** ("if the UI task
    asks for X before Y, fewer of its questions will be answered in his own words"), the change in
    one line, the **primary metric**, its **baseline** (mean over the task's last 4 runs, or all
    it has, at least 2; and the n), the **predicted direction** and **minimum effect** (the change
    that would count, at least the baseline's run-to-run spread), the **guard metrics** with their
    tolerance (always: run finished, checks passed, the owner's declined share), and the
    **window** (the number of the task's runs to judge on: 2 for a weekly task by default, more
-   for a noisy metric; this task's own: 7 nights).
+   for a noisy metric; this task's own: 7 nights), and the exact *Before text* of the lines
+   you will change. Read the row back. A defect fix gets a row too (Kind `defect fix`).
 3. **Make the change**: small, in the file's own style, only what the hypothesis needs.
 
 **Improving yourself.** Your own file (outside the *Fixed core*) is changed the same way, on
@@ -280,9 +291,9 @@ and after text in `detail`, `dedupe` `server/wavio-review/proposal/<short-name>`
 **The PR.** One PR on `JLD2015/wavio`, titled `Wavio review <YYYY-MM-DD>: <n> experiments, <r>
 reverts`, a section per change (the experiment id, hypothesis, before and after), with the
 night's rows in `ops/review/`. Review the whole diff once more, then merge it (squash, through
-`gh api`). If the merge is refused, leave the PR open, say so in the notes, and retry it first
-next night; nothing in it counts as started until it is merged (move its experiments' start
-date).
+`gh api`), and write the PR's link and the merge date (*Started*) into each of its rows. If the
+merge is refused, leave the PR open, say so in the notes, and retry it first next night; nothing
+in it counts as started until it is merged (leave *Started* empty until then).
 
 ### 8. What only the owner can change
 
@@ -315,6 +326,9 @@ email. In Wavio: only the proposals and alerts named above. No summary.
 
 ### 11. If something can't be reached
 
-GitHub or Wavio unreachable: change nothing, send one alert (by email through Graph if Wavio is
+Baserow unreachable (or a row can't be written or read back): measure into `metrics.csv` and
+write the notes as usual, but judge nothing and start nothing tonight (no change merges without
+its row); a second night in a row, one alert on `server/wavio-review` (dedupe
+`server/wavio-review/baserow`). GitHub or Wavio unreachable: change nothing, send one alert (by email through Graph if Wavio is
 the one down, `ops/docs/asks.md`), and stop; the next night retries. A live site down is an
 alert (step 4), not a reason to stop.
