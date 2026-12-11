@@ -129,7 +129,7 @@ Wavio topic: `server/wavio-ui`.
   a popup on the app the next time I open it telling me what was fixed"): the same
   `whats-new.json` popup, after the code audit deploys the run's changes.
 - **Schedule** (set-up, 2026-12-09, _not yet confirmed by the owner_): **Saturdays at 23:13
-  SAST**, so its merged changes are on `main` when the code audit starts at 00:43 on Sunday,
+  SAST**, so its merged changes are on `main` when the code audit starts at 01:43 on Sunday,
   which reviews them with the rest of the week's changes and deploys them that night (the only
   task that deploys Wavio). A run not merged by then waits for the next Sunday's deploy. The
   app review builds later on Sunday (05:37) and its work is deployed the Sunday after, so the

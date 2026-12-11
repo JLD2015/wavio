@@ -21,7 +21,7 @@ repository's root.
 
 | Task | File | Schedule (Africa/Johannesburg) | Scheduled task |
 |---|---|---|---|
-| Code audit and fixes: audits the whole code base, fixes bugs with tests, merges and deploys to the website server | [`ops/tasks/code-audit.md`](tasks/code-audit.md) | Sundays, 00:43 | "Wavio -> Bug Fixes" |
+| Code audit and fixes: audits the whole code base, fixes bugs with tests, merges and deploys to the website server | [`ops/tasks/code-audit.md`](tasks/code-audit.md) | Sundays, 01:43 | "Wavio -> Bug Fixes" |
 | App review and improvement: what to cut, improve or add; makes the changes itself, only big ones wait for the owner's yes | [`ops/tasks/app-review.md`](tasks/app-review.md) | Sundays, 05:37 (the review on the first Sunday of the month; other Sundays finish the month's list) | "Wavio -> App Improvement" |
 | UI and UX polish: makes the app beautiful and native, no bloat | [`ops/tasks/ui-ux.md`](tasks/ui-ux.md) | Saturdays, 23:13 | "Wavio -> UI/UX" |
 | Task review: finds every task in `ops/tasks/` (new ones too), measures every run, and improves every task's instructions, its own included, by experiments: each change has a hypothesis and a baseline, and is kept only if the measurements show it helped | [`ops/tasks/task-review.md`](tasks/task-review.md) | Sunday to Friday, 23:47 (not Saturday, while UI/UX runs) | "Wavio -> Task Review" |
