@@ -33,40 +33,36 @@ in `ops/review/metrics.csv`.
 
 | Field | Options (id) |
 |---|---|
-| Kind | `task` 4007, `self` 4008, `defect fix` 4009 |
-| Status | `running` 4010, `extended` 4011, `kept` 4012, `reverted` 4013, `abandoned` 4014, `declined` 4015 |
-| Direction | `up` 4016, `down` 4017 |
+| Status | `running` 4044, `extended` 4045, `kept` 4046, `reverted` 4047, `superseded` 4048 |
 
 ## Experiments
 
-One row per change the task review makes to the tasks' instructions (its own included), written
-**before** the change merges, and completed when step 6 judges it. A proposal the owner said
-`no` to is a row with Status `declined`. Referred to by its id (`E<YYYYMMDD>-<n>`) in PRs, commits
-and notes. At most one row `running` or `extended` per task and metric (*Fixed core* rule 3).
+**The task review's experiments, one row each**, mirroring the Personal database's Experiments
+table field for field (owner, 2026-12-11: "Mirror that"): every change the review makes to the
+instructions (its own included), with what it expected, how it is measured, and whether it was
+kept. Written only by the task review, **before** the change merges; read by anyone. Referred to
+as `E<row id>` in commits, PRs and notes.
 
 | Field | Type | What goes in it |
 |---|---|---|
-| Experiment | text (primary) | `E<YYYYMMDD>-<n>`: the night it was written, then 1, 2, … |
-| Task | text | the roster name (`code-audit`, `app-review`, `ui-ux`, `task-review`, or a new one) |
-| Kind | single select | `task` (another task's file), `self` (the review's own file), `defect fix` |
-| Status | single select | `running`, `extended`, `kept`, `reverted`, `abandoned`, `declined` |
-| Change | text | the change in one line, with the file and step, e.g. `ops/tasks/ui-ux.md step 5: ask for X before Y` |
-| Finding | long text | what was seen, with its evidence (a notes line, a PR, an Ask id) |
-| Hypothesis | long text | `If <change>, then <metric> will <move> by at least <minimum effect>, because <why>.` |
-| Metric | text | the one primary metric, by its name in `ops/review/metrics.md` |
-| Direction | single select | `up` or `down`: which way is better |
-| Minimum effect | text | the smallest change worth keeping, set before any data |
-| Guards | long text | one per line: guard metric, its baseline value, its tolerance |
-| Baseline | text | the primary metric's mean before the change |
+| Experiment | single line text (primary field) | the change in a few words, e.g. `UI/UX: ask for X before Y` |
+| Task | single line text | the roster name of the task it changes (`code-audit`, `app-review`, `ui-ux`, `task-review` for the review itself, or a new one) |
+| File | single line text | the file and step, e.g. `ops/tasks/ui-ux.md step 5` |
+| Status | single select | `running`, `extended`, `kept`, `reverted`, `superseded` (a later change replaced it, or its task was removed) |
+| Hypothesis | long text | written before the change: the finding and its evidence, then `If <change>, then <metric> will <move> because <why>.` A defect fix says `defect fix:` and what was broken |
+| Metric | long text | the exact definition, by its name in `ops/review/metrics.md`, and which way is better |
+| Baseline | single line text | the value before, and the window, e.g. `0.5 per run, runs 2026-11-29..12-10` |
 | Baseline n | number | how many runs it covers (at least 2) |
-| Baseline window | text | `<YYYY-MM-DD> to <YYYY-MM-DD>` |
-| Window | text | runs to judge on, e.g. `2 runs of ui-ux` (moved once at most when extended) |
-| Started | date | the day the change merged (empty until it has) |
-| Check after | date | the earliest night the window can close |
-| Before text | long text | the exact lines changed, as they were, for a revert |
-| PR | text | the pull request's link |
-| Result | long text | the measured values: metric `baseline -> window` (n runs), and each guard |
-| Decision | long text | one sentence: what was decided and why, and what was learned |
-| Decided | date | when it was kept, reverted, abandoned or declined |
-| Revert PR | text | the pull request that reverted it, if any |
-| Notes | long text | dated lines: an extension and why, the owner's word, anything else |
+| Target | single line text | the result that counts as better, set before the change: the direction and the minimum effect |
+| Guardrails | long text | the metrics that must not get worse, with their values before and their tolerance |
+| Started | date | the day the change was merged |
+| Evaluate after | date | when the window ends (the run on or after it measures); moved once at most when extended |
+| Result | long text | the measured values (metric and guardrails), the window and n, and one line on what was learned |
+| Decided | date | when it was kept, reverted or superseded |
+| Commit | single line text | the commit's sha in `main` (for a revert) |
+| PR | single line text | the pull request's link |
+| Notes | long text | dated lines: an extension and why, the owner's word, a revert's sha |
+
+Rules: never delete a row; at most one row `running` or `extended` per task and metric (*Fixed
+core* rule 3). A proposal the owner declined is not a row: it goes in
+`ops/notes/task-review/declined.md`.
