@@ -134,7 +134,7 @@ All in full; if an output is cut off, read the rest before going on.
   sure the task review task's schedule in lined up to work correctly with the other tasks"):
   scheduled task "Wavio -> Task Review", `CRON_TZ=Africa/Johannesburg 47 23 * * 0-5`, in the
   Claude project "Wavio", each run a new thread on the "Wavio" environment. The weekend's tasks
-  run UI/UX Saturday 23:13, Bug Fixes Sunday 00:43 (deploys by 06:30) and App Improvement Sunday
+  run UI/UX Saturday 23:13, Bug Fixes Sunday 01:43 (deploys by 06:30) and App Improvement Sunday
   05:37, so Sunday 23:47 sees all three finished; Saturday is skipped so the review never runs,
   or edits task files, while UI/UX is running. Weekday nights handle the owner's answers, late
   measurements and its own experiments, and finish long before Saturday 23:13.

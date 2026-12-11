@@ -122,7 +122,7 @@ Wavio topic: `server/wavio-app`.
   the research on the first Sunday of the month, building in the same run; the other Sundays
   build what is left of the month's list and the big changes he has approved, and stop at once
   when there is nothing.
-- **Schedule:** Sundays at 05:37 SAST, after the code audit (00:43) has finished deploying and
+- **Schedule:** Sundays at 05:37 SAST, after the code audit (01:43) has finished deploying and
   while the website gateway is still open (until 06:30): scheduled task
   "Wavio -> App Improvement", `CRON_TZ=Africa/Johannesburg 37 5 * * 0`, a scheduled task in the Claude project "Wavio" (owner, 2026-12-09: "I want them in this
   project, we need to create a Wavio environment that all of these run in"). Each run starts a

@@ -114,8 +114,10 @@ The limits on what you change. Within them, use your judgement.
   merge all PRs you don't need to wait for me." and "I'm ok with you automatically deploying to
   the server as well. You don't need to ask."), within the Permissions above.
 - **Go live** (owner, 2026-12-09): live runs from 13 December 2026 (*Run mode*).
-- **Sundays at 00:43 SAST**, while the owner sleeps and the assistants are quietest: scheduled
-  task "Wavio -> Bug Fixes" (owner, 2026-12-09: "Name the scheduled task Wavio -> Bug Fixes"), `CRON_TZ=Africa/Johannesburg 43 0 * * 0`,
+- **Sundays at 01:43 SAST** (00:43 until 2026-12-11; owner, 2026-12-11, "Yes" to moving it later
+  so the Saturday 23:13 UI/UX run has time to merge first), while the owner sleeps and the
+  assistants are quietest; it still leaves 2 h 47 min before the 04:30 deploy cut-off: scheduled
+  task "Wavio -> Bug Fixes" (owner, 2026-12-09: "Name the scheduled task Wavio -> Bug Fixes"), `CRON_TZ=Africa/Johannesburg 43 1 * * 0`,
   a scheduled task in the Claude project "Wavio" (owner, 2026-12-09: "I want them in this
   project, we need to create a Wavio environment that all of these run in"). Each run starts a
   new thread there and uses the project's environment, "Wavio" (full network, the
