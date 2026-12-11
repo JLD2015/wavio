@@ -15,7 +15,7 @@ file appears).
 | `code-audit` | `ops/tasks/code-audit.md` | "Wavio -> Bug Fixes", Sundays 00:43 | `server/wavio` | `ops/notes/code-audit/` |
 | `app-review` | `ops/tasks/app-review.md` | "Wavio -> App Improvement", Sundays 05:37 | `server/wavio-app` | `ops/notes/app-review/` |
 | `ui-ux` | `ops/tasks/ui-ux.md` | "Wavio -> UI/UX", Saturdays 23:13 | `server/wavio-ui` | `ops/notes/ui-ux/` |
-| `task-review` | `ops/tasks/task-review.md` | "Wavio -> Task Review", every day 23:47 | `server/wavio-review` | `ops/notes/task-review/` |
+| `task-review` | `ops/tasks/task-review.md` | "Wavio -> Task Review", Sunday to Friday 23:47 | `server/wavio-review` | `ops/notes/task-review/` |
 
 ## Columns of `metrics.csv`
 

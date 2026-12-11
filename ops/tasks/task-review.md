@@ -130,10 +130,14 @@ All in full; if an output is cut off, read the rest before going on.
   the **Experiments** table of the Baserow database **Wavio**, Wavio's own database and token,
   so the task still needs no other repository (owner, 2026-12-11: "It should be able to run
   independently of the other repos"). The per-run measurements stay in `ops/review/metrics.csv`.
-- **Every night at 23:47 SAST** (set-up, 2026-12-11, _not yet confirmed by the owner_):
-  scheduled task "Wavio -> Task Review", `CRON_TZ=Africa/Johannesburg 47 23 * * *`, in the
-  Claude project "Wavio", each run a new thread on the "Wavio" environment. Late in the day, so
-  Sunday night's run sees the whole weekend's runs.
+- **Sunday to Friday nights at 23:47 SAST, never Saturday** (owner, 2026-12-11: "Please make
+  sure the task review task's schedule in lined up to work correctly with the other tasks"):
+  scheduled task "Wavio -> Task Review", `CRON_TZ=Africa/Johannesburg 47 23 * * 0-5`, in the
+  Claude project "Wavio", each run a new thread on the "Wavio" environment. The weekend's tasks
+  run UI/UX Saturday 23:13, Bug Fixes Sunday 00:43 (deploys by 06:30) and App Improvement Sunday
+  05:37, so Sunday 23:47 sees all three finished; Saturday is skipped so the review never runs,
+  or edits task files, while UI/UX is running. Weekday nights handle the owner's answers, late
+  measurements and its own experiments, and finish long before Saturday 23:13.
 
 ## Run mode
 
@@ -274,7 +278,7 @@ long as *Fixed core* rule 3 holds:
    that would count, at least the baseline's run-to-run spread), the **guardrails** with their
    tolerance (always: run finished, checks passed, the owner's declined share), and the
    **window** (the number of the task's runs to judge on: 2 for a weekly task by default, more
-   for a noisy metric; this task's own: 7 nights; written as *Evaluate after*). Read the row
+   for a noisy metric; this task's own: 6 nights (one week); written as *Evaluate after*). Read the row
    back. A defect fix gets a row too (Hypothesis `defect fix: ...`).
 3. **Make the change**: small, in the file's own style, only what the hypothesis needs, and
    commit it alone: `<task>: <what changed> (E<row id>)`, so it can be reverted alone.
