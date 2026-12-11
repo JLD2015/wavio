@@ -1,0 +1,141 @@
+<!--
+  The report email: the layout of every email Mira sends to Dalton Collective addresses only
+  (the owner's reports, dry-run reports, review reports, memos). Styled like the website,
+  www.daltoncollective.com (2026-11-29): its colours (pencil #292b29, soft pencil #626660,
+  forest #405b51, guide #c9ccc6, wash #f1f4f2, paper #fdfdfb, rust #8a3429), its fonts
+  (Cormorant Garamond for headings, Manrope for text, Geist Mono for labels; Georgia, Arial and
+  Consolas where a mail app can't load them) and its pencil line. Emails to anyone outside
+  daltoncollective.com never use it: they stay plain, as a person types in Outlook
+  (docs/mailbox.md, Writing the body).
+
+  How to use it (docs/mailbox.md, The report layout):
+  - Copy everything below this comment, from the doctype line to the end. Fill the {{…}} placeholders,
+    keep the blocks the email needs, repeat the ones it needs more of (a section, a row, an
+    item), and delete the rest, with their comments.
+  - Escape every text you put in (& as &amp;, < as &lt;, > as &gt;). Before and after text goes
+    in the code block exactly as it is in the file, escaped, never shortened.
+  - The content and its order are the task file's; this file only gives them their look.
+  - Mira's signature (docs/mira-signature.html, without its header comment) goes in its place
+    at the end, as it is. No sign-off before it.
+  - Send it through Graph (docs/microsoft-graph.md), contentType HTML: the Microsoft 365
+    connector strips <style>, images and <span>.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{subject}}</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<style type="text/css">
+  body { margin:0; padding:0; }
+  .dc-text a { color:#405b51; }
+  @media (max-width:620px) {
+    .dc-pad { padding-left:20px !important; padding-right:20px !important; }
+    .dc-title { font-size:26px !important; line-height:30px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .dc-wash { background-color:#1d2320 !important; }
+    .dc-card { background-color:#252c29 !important; border-color:#526058 !important; }
+    .dc-ink, .dc-text, .dc-text td, .dc-text p, .dc-text li { color:#f1f2ec !important; }
+    .dc-muted { color:#bfc7bf !important; }
+    .dc-accent, .dc-text a { color:#bacfc0 !important; }
+    .dc-rule { border-color:#526058 !important; }
+    .dc-short { background-color:#2c3531 !important; border-color:#bacfc0 !important; }
+    .dc-needs { background-color:#3a2a26 !important; border-color:#d9907f !important; }
+    .dc-rust { color:#e6a999 !important; }
+    .dc-code { background-color:#1d2320 !important; border-color:#526058 !important; color:#f1f2ec !important; }
+    .dc-th { background-color:#2c3531 !important; color:#bfc7bf !important; }
+    .dc-pill-live { background-color:#bacfc0 !important; color:#1d2320 !important; }
+    .dc-pill-dry { border-color:#e6a999 !important; color:#e6a999 !important; }
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;">
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="dc-wash" bgcolor="#f1f4f2" style="border-collapse:collapse;background-color:#f1f4f2;">
+<tr><td align="center" style="padding:24px 12px;">
+<!--[if mso]><table role="presentation" border="0" cellpadding="0" cellspacing="0" width="640"><tr><td><![endif]-->
+<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="dc-card" bgcolor="#fdfdfb" style="border-collapse:collapse;width:100%;max-width:640px;background-color:#fdfdfb;border:1px solid #c9ccc6;">
+
+<!-- Header: the brand line, the email's title and what it covers. -->
+<tr><td class="dc-pad" style="padding:28px 36px 0;">
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">
+  <tr>
+    <td width="40" valign="middle" style="width:40px;padding:0;"><img src="https://www.daltoncollective.com/images/email/brand-mark.png" alt="" width="32" height="32" border="0" style="display:block;width:32px;height:32px;border:0;"></td>
+    <td valign="middle" class="dc-muted" style="padding:0;font-family:'Geist Mono',Consolas,Menlo,monospace;font-size:11px;line-height:16px;letter-spacing:2px;text-transform:uppercase;color:#626660;">Dalton Collective &middot; {{area: Home, Accounting, Investing or Servers}}</td>
+    <!-- The mode pill: keep one. Live: -->
+    <td align="right" valign="middle" style="padding:0;"><span class="dc-pill-live" style="display:inline-block;padding:3px 10px;background-color:#405b51;color:#fdfdfb;font-family:'Geist Mono',Consolas,Menlo,monospace;font-size:10px;line-height:14px;letter-spacing:1.5px;text-transform:uppercase;">Live</span></td>
+    <!-- Dry run: <td align="right" valign="middle" style="padding:0;"><span class="dc-pill-dry" style="display:inline-block;padding:2px 9px;border:1px solid #8a3429;color:#8a3429;font-family:'Geist Mono',Consolas,Menlo,monospace;font-size:10px;line-height:14px;letter-spacing:1.5px;text-transform:uppercase;">Dry run</span></td> -->
+  </tr>
+  </table>
+</td></tr>
+<tr><td class="dc-pad dc-ink dc-title" style="padding:22px 36px 0;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:32px;line-height:36px;font-weight:500;color:#292b29;">{{title, e.g. Task review, week 48}}</td></tr>
+<tr><td class="dc-pad dc-muted" style="padding:8px 36px 0;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:13px;line-height:20px;color:#626660;">{{one line: the run, when it started, the period it covers}}</td></tr>
+<tr><td class="dc-pad" style="padding:18px 36px 0;font-size:1px;line-height:6px;"><img src="https://www.daltoncollective.com/images/email/pencil-line-wide.png" alt="" width="568" height="6" border="0" style="display:block;width:100%;max-width:568px;height:6px;border:0;"></td></tr>
+
+<!-- In short: two to four lines, the whole email in brief. Always first. -->
+<tr><td class="dc-pad" style="padding:22px 36px 0;">
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">
+  <tr><td class="dc-short dc-text" style="padding:14px 18px;background-color:#f1f4f2;border-left:3px solid #405b51;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:14px;line-height:22px;color:#292b29;">
+    <p class="dc-accent" style="margin:0 0 4px;font-family:'Geist Mono',Consolas,Menlo,monospace;font-size:10px;line-height:14px;letter-spacing:1.5px;text-transform:uppercase;color:#405b51;">In short</p>
+    <p style="margin:0;">{{the gist, in a sentence or two}}</p>
+  </td></tr>
+  </table>
+</td></tr>
+
+<!-- Needs you: only when something waits on the owner. One line per item, each with its link. -->
+<tr><td class="dc-pad" style="padding:14px 36px 0;">
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">
+  <tr><td class="dc-needs dc-text" style="padding:14px 18px;background-color:#faf4f0;border-left:3px solid #8a3429;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:14px;line-height:22px;color:#292b29;">
+    <p class="dc-rust" style="margin:0 0 6px;font-family:'Geist Mono',Consolas,Menlo,monospace;font-size:10px;line-height:14px;letter-spacing:1.5px;text-transform:uppercase;color:#8a3429;">Needs you</p>
+    <p style="margin:0 0 6px;">&rarr; {{what to answer or do, with the recommendation}} &middot; <a href="{{Wavio Ask link}}" style="color:#405b51;">answer in Wavio</a></p>
+  </td></tr>
+  </table>
+</td></tr>
+
+<!-- A section: repeat for each of the task file's report items, numbered 01, 02, … -->
+<tr><td class="dc-pad" style="padding:30px 36px 0;">
+  <p class="dc-accent" style="margin:0;font-family:'Geist Mono',Consolas,Menlo,monospace;font-size:11px;line-height:16px;letter-spacing:1.5px;color:#405b51;">{{01}}</p>
+  <p class="dc-ink" style="margin:2px 0 10px;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:22px;line-height:28px;font-weight:600;color:#292b29;">{{section heading}}</p>
+  <div class="dc-text" style="font-family:Manrope,Arial,Helvetica,sans-serif;font-size:14px;line-height:22px;color:#292b29;">
+    <p style="margin:0 0 12px;">{{a paragraph}}</p>
+    <ul style="margin:0 0 12px;padding-left:20px;">
+      <li style="margin:0 0 6px;">{{a point}}</li>
+    </ul>
+
+    <!-- A table: a header row, then one row per item. -->
+    <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;margin:4px 0 14px;">
+      <tr>
+        <td class="dc-th" style="padding:8px 10px;background-color:#f1f4f2;font-family:'Geist Mono',Consolas,Menlo,monospace;font-size:10px;line-height:14px;letter-spacing:1px;text-transform:uppercase;color:#626660;">{{column}}</td>
+        <td class="dc-th" style="padding:8px 10px;background-color:#f1f4f2;font-family:'Geist Mono',Consolas,Menlo,monospace;font-size:10px;line-height:14px;letter-spacing:1px;text-transform:uppercase;color:#626660;">{{column}}</td>
+      </tr>
+      <tr>
+        <td class="dc-rule" valign="top" style="padding:8px 10px;border-bottom:1px solid #e3e5df;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:13px;line-height:20px;">{{cell}}</td>
+        <td class="dc-rule" valign="top" style="padding:8px 10px;border-bottom:1px solid #e3e5df;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:13px;line-height:20px;">{{cell}}</td>
+      </tr>
+    </table>
+
+    <!-- A status line: held / done (forest), failed / missed (rust). -->
+    <p style="margin:0 0 8px;"><span class="dc-accent" style="color:#405b51;font-weight:600;">&#10003; {{held}}</span> {{detail}}</p>
+    <p style="margin:0 0 8px;"><span class="dc-rust" style="color:#8a3429;font-weight:600;">&#10007; {{failed}}</span> {{detail}}</p>
+
+    <!-- Before and after text, a command or YAML: exactly as in the file, escaped. -->
+    <p class="dc-muted" style="margin:0 0 4px;font-family:'Geist Mono',Consolas,Menlo,monospace;font-size:10px;line-height:14px;letter-spacing:1px;text-transform:uppercase;color:#626660;">{{Before}}</p>
+    <pre class="dc-code" style="margin:0 0 12px;padding:10px 12px;background-color:#f4f5f2;border:1px solid #e3e5df;font-family:'Geist Mono',Consolas,Menlo,monospace;font-size:12px;line-height:18px;color:#292b29;white-space:pre-wrap;word-wrap:break-word;">{{text}}</pre>
+  </div>
+</td></tr>
+
+<!-- The end: a closing pencil line, then Mira's signature. -->
+<tr><td class="dc-pad" style="padding:26px 36px 0;font-size:1px;line-height:6px;"><img src="https://www.daltoncollective.com/images/email/pencil-line-wide.png" alt="" width="568" height="6" border="0" style="display:block;width:100%;max-width:568px;height:6px;border:0;"></td></tr>
+<tr><td class="dc-pad" style="padding:22px 36px 30px;">
+{{Mira's signature: docs/mira-signature.html, without its header comment, as it is}}
+</td></tr>
+
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr>
+</table>
+</body>
+</html>
