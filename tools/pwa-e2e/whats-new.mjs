@@ -1,4 +1,4 @@
-// End-to-end test of "What's fixed" (deploy/pwa/js/whats-new.js) against a local
+// End-to-end test of "What's new" (deploy/pwa/js/whats-new.js) against a local
 // hilpd and tools/pwa-dev.mjs, set up as deploy/pwa/README.md (Testing) says:
 // no file shows nothing; a new file shows once, as text; an empty list shows nothing.
 import { createRequire } from 'node:module';
@@ -42,6 +42,8 @@ try {
   const text = await page.textContent('.sheet-wrap');
   if (!text.includes('Approvals no longer time out offline') || !text.includes('<img src=x onerror=alert(1)>')) fail('sheet text wrong: ' + text);
   if (await page.locator('.sheet-wrap img').count()) fail('detail was rendered as HTML');
+  const label = await page.getAttribute('.sheet', 'aria-label');
+  if (label !== 'Fixed this week') fail('VoiceOver reads "' + label + '", the sheet says "Fixed this week"');
   await page.screenshot({ path: '/tmp/whats-new.png' });
   await page.click('.sheet-wrap button:has-text("Got it")');
   log('new file: shown once, as text');
