@@ -40,9 +40,9 @@ export function toast(text, kind = '') {
 
 // A bottom sheet: the app's one kind of dialog. `build(close)` returns its
 // content. Closes on the backdrop, the handle, a swipe down and Escape.
-export function sheet(title, build, { label } = {}) {
+export function sheet(title, build) {
   const prev = document.activeElement;
-  const panel = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': label || title || 'Dialog' });
+  const panel = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title || 'Dialog' });
   const wrap = h('div', { class: 'sheet-wrap' }, h('div', { class: 'sheet-back' }), panel);
   let closed = false;
   const close = () => {
