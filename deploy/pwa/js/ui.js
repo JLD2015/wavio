@@ -85,7 +85,9 @@ export function sheet(title, build, { label } = {}) {
   document.addEventListener('keydown', onKey);
   window.visualViewport?.addEventListener('resize', lift);
   document.body.append(wrap);
-  const first = panel.querySelector('textarea, input');
+  // Only a field the sheet can't do without brings up the keyboard; an optional
+  // note would cover the choices under it.
+  const first = panel.querySelector('[autofocus]');
   if (first) first.focus({ preventScroll: true });
   return { close, el: wrap };
 }

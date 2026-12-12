@@ -178,6 +178,8 @@ const drag = async (dy) => {
 await d1.page.click('button:has-text("Later")');
 await d1.page.waitForSelector('.sheet');
 await d1.page.waitForTimeout(500);
+// Its note is optional: the keyboard stays down so it doesn't cover the choices.
+if (await d1.page.evaluate(() => document.activeElement?.matches('textarea, input'))) throw new Error('Later focused its optional note');
 await drag(40);
 if (!(await d1.page.locator('.sheet-wrap').count())) throw new Error('a short drag closed the sheet');
 if ((await d1.page.locator('.sheet').evaluate((e) => e.style.transform)) !== '') throw new Error('the sheet did not spring back');
@@ -185,6 +187,8 @@ await drag(500);
 if (await d1.page.locator('.sheet-wrap').count()) throw new Error('swiping the sheet down did not close it');
 log('sheet: springs back on a short drag, closes on a swipe down');
 await d1.page.click('button:has-text("Ask back")');
+await d1.page.waitForSelector('.sheet textarea');
+if (!(await d1.page.evaluate(() => document.activeElement?.matches('.sheet textarea')))) throw new Error('Ask back did not focus its question');
 await d1.page.fill('.sheet textarea', 'Which battery type?');
 await d1.page.click('.sheet [data-sheet-primary]');
 await waiting(0);

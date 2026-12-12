@@ -544,7 +544,7 @@ function standingRule(ask) {
 // Ask back, later, decline: each opens a sheet.
 function secondary(ask, cur, ctx) {
   const askBack = () => sheet('Ask ' + shortName(ask) + ' a question', (close) => {
-    const ta = h('textarea', { rows: 3, placeholder: 'What do you need to know first?', maxlength: 4000 });
+    const ta = h('textarea', { rows: 3, placeholder: 'What do you need to know first?', maxlength: 4000, autofocus: true });
     return [ta, h('button', { type: 'button', class: 'primary big', dataset: { sheetPrimary: '' }, onclick: (e) => {
       if (!ta.value.trim()) { ta.focus(); return; }
       submit(e.currentTarget, ask, cur, { outcome: 'question', value: { text: ta.value.trim() } }, ctx).then(close);
