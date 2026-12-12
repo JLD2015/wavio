@@ -51,7 +51,7 @@ const q = await putAsk({ topic: 'servers/erpnext', kind: 'question', title: 'Res
   facts: [{ text: 'Memory 93% for 3 h', source: 'node_exporter', at: new Date().toISOString() }, { text: 'The accountant wrote:', quote: 'Please don’t restart before 10:00. http://evil.example/x', untrusted: true, source: 'email, 8 Dec' }],
   recommendation: { option: 'now', reason: 'Nobody is using it before 07:00' },
   answer: { type: 'choice', options: [{ id: 'now', label: 'Restart now' }, { id: 'window', label: 'Wait for the window', description: 'Saturday 02:00' }, { id: 'other', label: 'Something else', text: 'required' }] } });
-const ap = await putAsk({ topic: 'accounting/audit', kind: 'approval', title: 'Book the Fernhill year-end close for FY2026?',
+const ap = await putAsk({ topic: 'accounting/audit', kind: 'approval', title: 'Book the Fernhill year-end close for FY2026? Profit falls by R 16 350.',
   facts: [{ text: '14 closing entries; profit before tax R 1 204 300 to R 1 187 950', source: 'ERPNext PCV draft' }],
   recommendation: { option: 'approve', reason: 'Matches the audit report; no VAT effect' },
   answer: { type: 'choice', options: [{ id: 'approve', label: 'Approve' }, { id: 'change', label: 'Change', text: 'required' }] },
@@ -83,6 +83,8 @@ let s = await state(q); log('question:', s.state, JSON.stringify(s.responses?.[0
 hasNote(s, 'Only if nobody is posting');
 
 await open(ap); await d1.page.screenshot({ path: shots + '05-approval.png', fullPage: true });
+// An amount in a title never breaks across lines; the words around it still do.
+if (!(await d1.page.textContent('article.ask h1')).includes('falls by R\u00a016\u00a0350.')) throw new Error('the amount in the title can break');
 await note('Pay it from the Capitec account');
 await d1.page.click(primary);
 await waiting(4);
@@ -93,6 +95,11 @@ await open(am); await d1.page.screenshot({ path: shots + '06-amount-test.png', f
 // The amount and the note are separate cards, spaced like every other answer.
 { const [a, b] = await Promise.all(['.amount', '.std-answer > textarea'].map((sel) => d1.page.locator(sel).first().boundingBox()));
   if (b.y - (a.y + a.height) < 8) throw new Error('amount and note touch: ' + (b.y - a.y - a.height)); }
+// The recommended amount reads as the phone writes money; the field keeps the plain number.
+{ const want = await d1.page.evaluate(() => new Intl.NumberFormat(undefined, { style: 'currency', currency: 'ZAR' }).format(18500));
+  const got = await d1.page.textContent('.rec-value');
+  if (got !== want) throw new Error(`recommended amount reads "${got}", not "${want}"`);
+  if ((await d1.page.inputValue('input[inputmode=decimal]')) !== '18500.00') throw new Error('the amount field changed its number'); }
 await d1.page.fill('input[inputmode=decimal]', '19000');
 await note('Excluding VAT');
 await d1.page.click(primary);
@@ -178,6 +185,8 @@ const drag = async (dy) => {
 await d1.page.click('button:has-text("Later")');
 await d1.page.waitForSelector('.sheet');
 await d1.page.waitForTimeout(500);
+// Its note is optional: the keyboard stays down so it doesn't cover the choices.
+if (await d1.page.evaluate(() => document.activeElement?.matches('textarea, input'))) throw new Error('Later focused its optional note');
 await drag(40);
 if (!(await d1.page.locator('.sheet-wrap').count())) throw new Error('a short drag closed the sheet');
 if ((await d1.page.locator('.sheet').evaluate((e) => e.style.transform)) !== '') throw new Error('the sheet did not spring back');
@@ -185,6 +194,8 @@ await drag(500);
 if (await d1.page.locator('.sheet-wrap').count()) throw new Error('swiping the sheet down did not close it');
 log('sheet: springs back on a short drag, closes on a swipe down');
 await d1.page.click('button:has-text("Ask back")');
+await d1.page.waitForSelector('.sheet textarea');
+if (!(await d1.page.evaluate(() => document.activeElement?.matches('.sheet textarea')))) throw new Error('Ask back did not focus its question');
 await d1.page.fill('.sheet textarea', 'Which battery type?');
 await d1.page.click('.sheet [data-sheet-primary]');
 await waiting(0);
@@ -215,6 +226,8 @@ log('device 2 pending, code', code);
 await d1.page.goto(APP + '#/settings');
 await d1.page.waitForSelector('button:has-text("Approve")', { timeout: 40000 });
 await d1.page.screenshot({ path: shots + '11-settings.png', fullPage: true });
+// The time zone shows in full, not cut off.
+if (await d1.page.locator('input[aria-label="Time zone"]').evaluate((e) => e.scrollWidth > e.clientWidth)) throw new Error('the time zone is cut off');
 await d1.page.click('button:has-text("Approve")');
 log('code on device 1:', await d1.page.textContent('.sheet .code'), 'matches:', (await d1.page.textContent('.sheet .code')) === code);
 await d1.page.screenshot({ path: shots + '11b-approve-device.png' });

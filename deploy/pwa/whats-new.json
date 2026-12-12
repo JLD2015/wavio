@@ -1,11 +1,27 @@
 {
- "id": "2026-12-10-own-request",
- "date": "2026-12-10",
+ "id": "2026-12-12-ui",
+ "date": "2026-12-12",
  "title": "What’s new",
  "items": [
   {
-   "title": "Your own answer on a request",
-   "detail": "When you type in the box under a request, the button changes from “I’ve done it” to “Send my answer” and sends what you typed. Clear the box and it goes back."
+   "title": "No keyboard when you choose Later or Decline",
+   "detail": "The note is optional, so the keyboard stays down and the choices stay in view; Ask back still opens ready to type."
+  },
+  {
+   "title": "Amounts look like money",
+   "detail": "A recommended or answered amount reads the way your iPhone writes money, such as R 18 500,00, instead of 18500.00."
+  },
+  {
+   "title": "Amounts stay on one line",
+   "detail": "An amount in a question, such as R 18 420.55, no longer breaks in the middle at the end of a line."
+  },
+  {
+   "title": "Your time zone shows in full",
+   "detail": "Settings no longer cuts off a long time zone like Africa/Johannesburg."
+  },
+  {
+   "title": "VoiceOver reads this sheet by its title",
+   "detail": "It used to call it “What’s fixed”."
   }
  ]
 }

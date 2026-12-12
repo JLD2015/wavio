@@ -40,9 +40,9 @@ export function toast(text, kind = '') {
 
 // A bottom sheet: the app's one kind of dialog. `build(close)` returns its
 // content. Closes on the backdrop, the handle, a swipe down and Escape.
-export function sheet(title, build, { label } = {}) {
+export function sheet(title, build) {
   const prev = document.activeElement;
-  const panel = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': label || title || 'Dialog' });
+  const panel = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title || 'Dialog' });
   const wrap = h('div', { class: 'sheet-wrap' }, h('div', { class: 'sheet-back' }), panel);
   let closed = false;
   const close = () => {
@@ -85,7 +85,9 @@ export function sheet(title, build, { label } = {}) {
   document.addEventListener('keydown', onKey);
   window.visualViewport?.addEventListener('resize', lift);
   document.body.append(wrap);
-  const first = panel.querySelector('textarea, input');
+  // Only a field the sheet can't do without brings up the keyboard; an optional
+  // note would cover the choices under it.
+  const first = panel.querySelector('[autofocus]');
   if (first) first.focus({ preventScroll: true });
   return { close, el: wrap };
 }
@@ -109,6 +111,12 @@ export function haptic() {
     }
     hapticLabel.click();
   } catch { /* no haptics here */ }
+}
+
+// Keep an amount on one line: "R 18 420.55" or "FY 2026" never breaks at the
+// spaces between a currency or digits and the digits after it.
+export function unbroken(text) {
+  return String(text).replace(/(?<=\d|\b[A-Z]{1,3}) (?=\d)/g, '\u00a0');
 }
 
 export function plural(n, one, many) {
