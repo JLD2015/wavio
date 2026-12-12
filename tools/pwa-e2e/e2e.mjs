@@ -226,6 +226,8 @@ log('device 2 pending, code', code);
 await d1.page.goto(APP + '#/settings');
 await d1.page.waitForSelector('button:has-text("Approve")', { timeout: 40000 });
 await d1.page.screenshot({ path: shots + '11-settings.png', fullPage: true });
+// The time zone shows in full, not cut off.
+if (await d1.page.locator('input[aria-label="Time zone"]').evaluate((e) => e.scrollWidth > e.clientWidth)) throw new Error('the time zone is cut off');
 await d1.page.click('button:has-text("Approve")');
 log('code on device 1:', await d1.page.textContent('.sheet .code'), 'matches:', (await d1.page.textContent('.sheet .code')) === code);
 await d1.page.screenshot({ path: shots + '11b-approve-device.png' });
