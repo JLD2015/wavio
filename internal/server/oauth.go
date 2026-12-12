@@ -272,13 +272,25 @@ func (s *Server) handleAuthorizePost(w http.ResponseWriter, r *http.Request) {
 		s.renderLogin(w, r, p, md, addr, fmt.Sprintf("Too many attempts. Try again in %d minutes.", int(wait.Minutes())+1))
 		return
 	}
+	// Each check is 600,000 PBKDF2 rounds and anyone can post this form (the
+	// throttle is per address, and made-up addresses cost the same): only a
+	// few checks run at once, the rest wait their turn or are told to.
+	select {
+	case s.pwSlots <- struct{}{}:
+	case <-time.After(10 * time.Second):
+		s.renderLogin(w, r, p, md, addr, "The server is busy. Try again in a minute.")
+		return
+	case <-r.Context().Done():
+		return
+	}
 	var hash string
 	var totp sql.NullString
 	err := s.db.QueryRowContext(r.Context(), `SELECT password_hash, totp_secret FROM principals WHERE id = ?`, addr).Scan(&hash, &totp)
-	ok := err == nil && crypto.CheckPassword(hash, pw)
+	ok := err == nil && checkPassword(hash, pw)
 	if err != nil {
-		crypto.CheckPassword("pbkdf2-sha256$600000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", pw) // same time either way
+		checkPassword("pbkdf2-sha256$600000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", pw) // same time either way
 	}
+	<-s.pwSlots
 	if ok && totp.Valid && !crypto.CheckTOTP(totp.String, code, time.Now()) {
 		ok = false
 	}
@@ -418,6 +430,12 @@ func (s *Server) handleRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(200)
 }
+
+// checkPassword is crypto.CheckPassword; tests replace it to watch it.
+var checkPassword = crypto.CheckPassword
+
+// passwordChecks is how many sign-in password checks run at once.
+const passwordChecks = 2
 
 // ---- Login throttle ----
 
