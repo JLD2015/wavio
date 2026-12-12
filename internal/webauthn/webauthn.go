@@ -244,7 +244,17 @@ func (rp RP) VerifyAssertion(as Assertion, pub *ecdsa.PublicKey, challenge strin
 // ---- A minimal CBOR decoder (RFC 8949): what attestation objects and COSE
 // keys use. No floats, tags or indefinite lengths. ----
 
-func decodeCBOR(b []byte) (any, int, error) {
+func decodeCBOR(b []byte) (any, int, error) { return decodeCBORDepth(b, 0) }
+
+// maxCBORDepth is far more than an attestation object needs (3 levels).
+// RFC 8949 section 10: a decoder must bound the resources input can make it
+// use.
+const maxCBORDepth = 8
+
+func decodeCBORDepth(b []byte, depth int) (any, int, error) {
+	if depth > maxCBORDepth {
+		return nil, 0, errors.New("cbor: nested too deeply")
+	}
 	if len(b) == 0 {
 		return nil, 0, errors.New("cbor: empty")
 	}
@@ -274,12 +284,14 @@ func decodeCBOR(b []byte) (any, int, error) {
 		}
 		return append([]byte{}, s...), off + int(n), nil
 	case 4:
-		if n > 1024 {
+		// Every element takes at least one byte: never reserve room for
+		// more than the input can hold.
+		if n > 1024 || n > uint64(len(b)-off) {
 			return nil, 0, errors.New("cbor: array too long")
 		}
 		arr := make([]any, 0, n)
 		for i := uint64(0); i < n; i++ {
-			v, used, err := decodeCBOR(b[off:])
+			v, used, err := decodeCBORDepth(b[off:], depth+1)
 			if err != nil {
 				return nil, 0, err
 			}
@@ -288,17 +300,17 @@ func decodeCBOR(b []byte) (any, int, error) {
 		}
 		return arr, off, nil
 	case 5:
-		if n > 1024 {
+		if n > 1024 || 2*n > uint64(len(b)-off) {
 			return nil, 0, errors.New("cbor: map too long")
 		}
 		m := make(map[any]any, n)
 		for i := uint64(0); i < n; i++ {
-			k, used, err := decodeCBOR(b[off:])
+			k, used, err := decodeCBORDepth(b[off:], depth+1)
 			if err != nil {
 				return nil, 0, err
 			}
 			off += used
-			v, used, err := decodeCBOR(b[off:])
+			v, used, err := decodeCBORDepth(b[off:], depth+1)
 			if err != nil {
 				return nil, 0, err
 			}

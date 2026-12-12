@@ -2,6 +2,8 @@ module github.com/jld2015/wavio
 
 go 1.24
 
+toolchain go1.27.5
+
 require (
 	golang.org/x/term v0.33.0
 	modernc.org/sqlite v1.38.2

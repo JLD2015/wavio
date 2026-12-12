@@ -303,6 +303,14 @@ func (s *Server) agentPostEvent(w http.ResponseWriter, r *http.Request, ag *agen
 			if p := probe.Validate(t.now); p != nil {
 				return p
 			}
+			if a.MergedInto != "" {
+				// The person sees and answers only a primary: a follow-up on a
+				// merged Ask becomes its own card.
+				if _, err := t.ExecContext(t.ctx, `UPDATE asks SET merged_into = NULL WHERE id = ?`, a.ID); err != nil {
+					return err
+				}
+				a.MergedInto = ""
+			}
 			fu := FollowUp{ID: ev.ID, Title: *ev.Title, Answer: ev.Answer, Recommendation: ev.Recommendation}
 			if ev.Detail != nil {
 				fu.Detail = *ev.Detail
@@ -352,6 +360,13 @@ func (s *Server) agentPostEvent(w http.ResponseWriter, r *http.Request, ag *agen
 			}
 			if _, err := t.event(a, ev.ID, "resolved", ag.ID, Resolution{ID: ev.ID, Response: ev.Response, Result: ev.Result, Text: ev.Text}, model.Resolved); err != nil {
 				return err
+			}
+			if a.MergedInto == "" {
+				// Resolved before it was answered: the Asks merged into it
+				// still need the person.
+				if err := t.promote(a); err != nil {
+					return err
+				}
 			}
 			t.syncPush(a.Principal)
 		default:

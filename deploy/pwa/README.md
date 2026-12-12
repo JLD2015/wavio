@@ -105,5 +105,5 @@ The end-to-end test signs in twice with virtual passkeys, has an agent ask a que
 A2 approval, an alert, a TEST amount, a form and a request, answers each (the approval with a
 passkey signature the server verifies), answers offline and checks the outbox delivers once,
 and approves a second device from the first. `tools/pwa-e2e/withdraw.mjs` (on a fresh database, with `CHANNEL=chromium` for notifications) checks that a withdrawn Ask leaves the inbox and its notification goes, through the `closed` push. `tools/pwa-e2e/history.mjs` (on a fresh database) checks that an Ask you
-answered shows in History at once, before its agent resolves it. Web Push delivery itself needs a real browser
+answered shows in History at once, before its agent resolves it. `tools/pwa-e2e/approval-params.mjs` checks that an approval shows its parameters exactly as signed (nesting, dots, case, empty objects, bidi overrides). Web Push delivery itself needs a real browser
 and push service, and has not been tested on a phone yet.

@@ -182,14 +182,20 @@ function facts(list) {
     (f.source || f.at) ? h('div', { class: 'source' }, [f.source, f.at ? when(f.at) : null].filter(Boolean).join(' · ')) : null)));
 }
 
+// The approval's parameters, one row per value, exactly as signed: a key that
+// isn't plain is quoted, so {"payee.iban": x} and {"payee": {"iban": y}}
+// never look alike; an empty object still shows; strings keep their case and
+// show control and format characters (bidi overrides, zero-width) as code points.
 function flatten(obj, prefix = '', out = []) {
   for (const [k, v] of Object.entries(obj || {})) {
-    const key = prefix ? prefix + '.' + k : k;
-    if (v && typeof v === 'object' && !Array.isArray(v)) flatten(v, key, out);
-    else out.push([key, Array.isArray(v) ? JSON.stringify(v) : String(v)]);
+    const seg = /^[A-Za-z0-9_-]+$/.test(k) ? k : JSON.stringify(visible(k));
+    const key = prefix ? prefix + '.' + seg : seg;
+    if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length) flatten(v, key, out);
+    else out.push([key, typeof v === 'string' ? visible(v) : JSON.stringify(v)]);
   }
   return out;
 }
+const visible = (s) => s.replace(/[\p{Cc}\p{Cf}]/gu, (c) => '⟨U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0') + '⟩');
 
 // "erpnext.period-close" reads as "Period close" in "erpnext".
 function humanType(t) {

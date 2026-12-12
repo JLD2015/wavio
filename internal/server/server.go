@@ -48,6 +48,7 @@ type Server struct {
 	http     *http.Client
 	meta     *metadataCache
 	throttle *throttle
+	pwSlots  chan struct{}
 	pushWG   sync.WaitGroup
 	vapid    *webpush.VAPID
 }
@@ -64,7 +65,7 @@ func New(db *sql.DB, cfg Config) (*Server, error) {
 		cfg.Logger = slog.Default()
 	}
 	cfg.PublicURL = strings.TrimRight(cfg.PublicURL, "/")
-	s := &Server{cfg: cfg, db: db, log: cfg.Logger, waiters: newNotifier(), throttle: newThrottle()}
+	s := &Server{cfg: cfg, db: db, log: cfg.Logger, waiters: newNotifier(), throttle: newThrottle(), pwSlots: make(chan struct{}, passwordChecks)}
 	s.http = cfg.HTTPClient
 	if s.http == nil {
 		s.http = safeHTTPClient(cfg.Dev || cfg.AllowPrivateNetworks)

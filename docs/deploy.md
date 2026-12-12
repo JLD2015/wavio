@@ -87,7 +87,7 @@ already hosts a website, say), run `hilpd` as a systemd service behind it instea
 `hilpd` is one static binary (`CGO_ENABLED=0`), so the host needs no Docker or Go.
 
 ```sh
-# Build anywhere with Go 1.24+, then copy the binary to the host.
+# Build anywhere with Go 1.24+ (it builds with the pinned toolchain, go.mod), then copy the binary to the host.
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o hilpd ./cmd/hilpd
 
 # On the host:
