@@ -9,11 +9,11 @@
   },
   {
    "title": "Amounts look like money",
-   "detail": "A recommended or answered amount reads the way your iPhone writes money, such as R 18 500,00, instead of 18500.00."
+   "detail": "A recommended or answered amount reads the way your iPhone writes money, such as R 18 500,00, instead of 18500.00."
   },
   {
    "title": "Amounts stay on one line",
-   "detail": "An amount in a question, such as R 18 420.55, no longer breaks in the middle at the end of a line."
+   "detail": "An amount in a question, such as R 18 420.55, no longer breaks in the middle at the end of a line."
   },
   {
    "title": "Your time zone shows in full",
