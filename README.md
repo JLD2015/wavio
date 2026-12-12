@@ -38,7 +38,7 @@ Details in [`docs/deploy.md`](docs/deploy.md).
 
 ## Develop
 
-Go 1.24, no C toolchain needed (pure-Go SQLite).
+Go 1.24 or newer (it fetches the pinned toolchain, Go 1.27.5, by itself), no C toolchain needed (pure-Go SQLite).
 
 ```sh
 go test ./...            # unit tests and end-to-end tests (an agent and an app against a live server)
