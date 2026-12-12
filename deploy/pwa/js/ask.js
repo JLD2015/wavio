@@ -106,11 +106,22 @@ function describeValue(spec, v) {
   return head + (v.text ? ': ' + v.text : '');
 }
 
+// An amount as the phone writes money ("R 18 500,00" in South Africa), never
+// rounding away a decimal the agent gave. Only the display changes.
+function money({ amount, currency }) {
+  const places = (String(amount).split('.')[1] || '').length;
+  try {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency, ...(places > 2 ? { maximumFractionDigits: places } : {}) }).format(Number(amount));
+  } catch {
+    return currency + ' ' + amount;
+  }
+}
+
 function describeMain(spec, v) {
   if (v.option) return optionLabel(spec, v.option);
   if (v.options) return v.options.map((o) => optionLabel(spec, o)).join(', ') || 'None';
   if ('confirm' in v) return v.confirm ? 'Yes' : 'No';
-  if (v.amount) return v.currency + ' ' + v.amount;
+  if (v.amount) return money(v);
   if ('number' in v) return String(v.number);
   if (v.date) return v.date;
   if (v.done) return 'Done';

@@ -93,6 +93,11 @@ await open(am); await d1.page.screenshot({ path: shots + '06-amount-test.png', f
 // The amount and the note are separate cards, spaced like every other answer.
 { const [a, b] = await Promise.all(['.amount', '.std-answer > textarea'].map((sel) => d1.page.locator(sel).first().boundingBox()));
   if (b.y - (a.y + a.height) < 8) throw new Error('amount and note touch: ' + (b.y - a.y - a.height)); }
+// The recommended amount reads as the phone writes money; the field keeps the plain number.
+{ const want = await d1.page.evaluate(() => new Intl.NumberFormat(undefined, { style: 'currency', currency: 'ZAR' }).format(18500));
+  const got = await d1.page.textContent('.rec-value');
+  if (got !== want) throw new Error(`recommended amount reads "${got}", not "${want}"`);
+  if ((await d1.page.inputValue('input[inputmode=decimal]')) !== '18500.00') throw new Error('the amount field changed its number'); }
 await d1.page.fill('input[inputmode=decimal]', '19000');
 await note('Excluding VAT');
 await d1.page.click(primary);
