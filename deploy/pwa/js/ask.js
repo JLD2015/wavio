@@ -1,5 +1,5 @@
 // One Ask: the card in the list, and the full view with its answer.
-import { h, relative, when, toast, busy, sheet, toggle, ago, haptic } from './ui.js';
+import { h, relative, when, toast, busy, sheet, toggle, ago, haptic, unbroken } from './ui.js';
 import { icon, seal } from './icons.js';
 import { ulid, nowUTCSeconds } from './enc.js';
 import { kv } from './db.js';
@@ -165,7 +165,7 @@ export function card(ask, pending) {
         h('span', { class: 'who' }, i.name || i.id, h('span', { class: 'verified', title: 'Verified by your server: ' + (i.operator || '') }, seal())),
         ask.topic ? h('span', { class: 'topic' }, ask.topic) : null,
         h('span', { class: 'ago' }, ago(ask.updated || ask.created))),
-      h('div', { class: 'card-title' }, cur.title),
+      h('div', { class: 'card-title' }, unbroken(cur.title)),
       foot.some(Boolean) ? h('div', { class: 'card-foot' }, foot) : null));
 }
 
@@ -277,7 +277,7 @@ export function view(ask, ctx) {
       ask.urgency === 'critical' ? h('span', { class: 'tag critical' }, 'Critical') : null,
       ask.urgency === 'low' ? h('span', { class: 'tag' }, 'Low priority') : null,
       ask.assurance === 'A2' ? h('span', { class: 'tag key' }, authIcon(), AUTH === 'Face ID' ? 'Face ID' : 'Passkey') : null),
-    h('h1', null, cur.title),
+    h('h1', null, unbroken(cur.title)),
     (st || ctx.pending || expiryNote(ask)) ? h('div', { class: 'meta' },
       ctx.pending ? h('span', { class: 'pending' + (ctx.pending === 'Not sent' ? ' failed' : '') }, ctx.pending) : st ? h('span', { class: 'state s-' + ask.state }, st) : null,
       expiryNote(ask)) : null,

@@ -113,6 +113,12 @@ export function haptic() {
   } catch { /* no haptics here */ }
 }
 
+// Keep an amount on one line: "R 18 420.55" or "FY 2026" never breaks at the
+// spaces between a currency or digits and the digits after it.
+export function unbroken(text) {
+  return String(text).replace(/(?<=\d|\b[A-Z]{1,3}) (?=\d)/g, '\u00a0');
+}
+
 export function plural(n, one, many) {
   return n === 1 ? one : (many || one + 's');
 }
