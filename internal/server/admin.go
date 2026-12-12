@@ -147,6 +147,13 @@ func (a *Admin) DisableAgent(ctx context.Context, id string) (int, error) {
 			return err
 		}
 		for _, ask := range open {
+			// An earlier promote in this loop may have changed the row.
+			if ask, err = loadAsk(ctx, t, ask.ID); err != nil {
+				return err
+			}
+			if model.Terminal(ask.State) {
+				continue
+			}
 			if _, err := t.event(ask, "", "withdrawn", "admin", Withdrawal{Reason: "the agent was disabled"}, model.Withdrawn); err != nil {
 				return err
 			}

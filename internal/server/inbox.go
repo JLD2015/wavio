@@ -319,7 +319,7 @@ func (t *txn) promote(a *askRow) error {
 	}
 	var heir *askRow
 	for _, sec := range secs {
-		if !model.Terminal(sec.State) && sec.State != model.Answered {
+		if !model.Terminal(sec.State) && sec.State != model.Answered && sec.Expires.After(t.now) {
 			heir = sec
 			break
 		}
@@ -357,6 +357,13 @@ func (s *Server) Tick(ctx context.Context) error {
 			return err
 		}
 		for _, a := range expired {
+			// An earlier promote in this loop may have changed the row.
+			if a, err = loadAsk(ctx, t, a.ID); err != nil {
+				return err
+			}
+			if model.Terminal(a.State) {
+				continue
+			}
 			prev := a.State
 			if _, err := t.event(a, "", "state", "server", map[string]any{"reason": "expires passed"}, model.Expired); err != nil {
 				return err
