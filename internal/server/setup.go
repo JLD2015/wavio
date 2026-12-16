@@ -182,6 +182,12 @@ func (s *Server) handleSetupPost(w http.ResponseWriter, r *http.Request) {
 			if _, err := t.ExecContext(t.ctx, `UPDATE principals SET password_hash = ? WHERE id = ?`, h, f.Address); err != nil {
 				return err
 			}
+			// A reset is how a leaked password is recovered: end every
+			// session, so a token taken with the old password stops working
+			// (OWASP ASVS 5.0 V7.4.3). Devices and passkeys stay.
+			if _, err := t.ExecContext(t.ctx, `DELETE FROM tokens WHERE principal = ?`, f.Address); err != nil {
+				return err
+			}
 		} else {
 			st, _ := json.Marshal(DefaultSettings())
 			if _, err := t.ExecContext(t.ctx, `INSERT INTO principals (id, display_name, password_hash, settings, created_at) VALUES (?,?,?,?,?)`,
