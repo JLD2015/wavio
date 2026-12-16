@@ -152,8 +152,19 @@ night.
   - **Every task file keeps a scheduled task.** A scheduled task is removed only when its work
     still runs (folded into another task's run, or replaced by a better-timed one); dropping a
     task's job, or adding a task with a new job, is his (step 8).
-  - **Prompts:** these scheduled tasks' prompts can't be edited, so a prompt change means a new
-    scheduled task: created from this run's session (`create_new_session_on_fire: true`, so on
+  - **What the tools allow** (checked 2026-12-16): `update_trigger` refuses to change these
+    scheduled tasks (they start a new thread each run): not the prompt, and not the cron.
+    Switching one off may work. So a new time, a new cadence or a new prompt means a **new
+    scheduled task**, and the old one is deleted (or switched off) once the new one is on.
+    A new scheduled task may be refused, or saved switched off, and only the owner can switch
+    one on (on claude.ai). Then keep the old one running unchanged, and send him one Wavio
+    request on `server/wavio-review` (dedupe `server/wavio-review/schedule/<task>`) with the
+    link `https://claude.ai/code/routines/<new id>`, what it changes and why, in one line; the
+    next run that finds the new one enabled deletes the old one. The experiment's window starts
+    when the new schedule is in force. Such requests don't count toward the one proposal a
+    week. Never leave a task with no enabled scheduled task, or with two enabled at once for
+    longer than one run.
+  - **Creating one:** from this run's session (`create_new_session_on_fire: true`, so on
     the "Wavio" environment), named `Wavio -> <name>`, push notifications on and email off like
     the others, no connectors beyond the others', its prompt in the form `ops/README.md`
     (*Adding a task*) gives; the old one is deleted only after the new one is listed, enabled,
