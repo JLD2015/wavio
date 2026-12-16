@@ -19,6 +19,9 @@ first, then your task file in full, then every file it lists under **Read first*
 your own task file; the others are not instructions for you. Paths in these files are from the
 repository's root.
 
+The task review keeps this table true when it moves, adds or removes a scheduled task (owner,
+2026-12-16: scheduled tasks should "run at the right time and ... the right amount").
+
 | Task | File | Schedule (Africa/Johannesburg) | Scheduled task |
 |---|---|---|---|
 | Code audit and fixes: audits the whole code base, fixes bugs with tests, merges and deploys to the website server | [`ops/tasks/code-audit.md`](tasks/code-audit.md) | Sundays, 01:43 | "Wavio -> Bug Fixes" |
@@ -116,6 +119,8 @@ and what a dry run does differently. If a prompt doesn't say, follow the task fi
 - Never run destructive commands (deleting data, dropping tables, `rm -rf`, firewall changes,
   rebooting the server) unless the task file names that exact action and the owner approved it.
 - Never claim a command ran, a check passed, a PR merged or a deploy is live unless you saw it.
-- Never create, change, pause, fire or delete a scheduled task.
+- Never create, change, pause, fire or delete a scheduled task. The one exception is the task
+  review, which reschedules, creates and removes the Wavio scheduled tasks as its file's
+  *Permissions* allow (owner, 2026-12-16).
 - If a system the task needs is unreachable, send a Wavio alert saying the run could not
   complete and why, and stop. If Wavio itself can't be used, `ops/docs/asks.md` says what to do.

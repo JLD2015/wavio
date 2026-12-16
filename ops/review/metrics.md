@@ -46,6 +46,11 @@ file appears).
 | `kept` / `reverted` | task review only: verdicts given tonight |
 | `reverted_early` | task review only: experiments reverted because they broke a run (a failed run traced to the change) |
 | `note` | why a value is empty, or anything that explains an odd value |
+| `idle` | any task: 1 if the run fired and found nothing to do (no change, no Ask, nothing measured beyond its own quiet row), 0 otherwise (added 2026-12-16) |
+| `stood_down` | any task: 1 if the run stopped because another run of the same task already had the slot (a duplicate), 0 otherwise (added 2026-12-16) |
+
+`idle` and `stood_down` were added on 2026-12-16 at the end of each row; rows before that date
+have no value for them (read as empty, never back-filled).
 
 ## Derived metrics (computed from the rows, used in experiments)
 
@@ -61,6 +66,9 @@ file appears).
 | `carry_over` | mean of `carried_over` |
 | `deploy_rate` | code audit: mean of `deployed` |
 | `minutes` | median of `minutes` |
+| `idle_share` | mean of `idle` over a task's runs (lower is better; a task mostly idle runs too often) |
+| `runs_per_week` | a task's rows of `kind` `run` (stood-down duplicates excluded) per 7 days, with its schedule in force |
+| `duplicate_runs` | sum of `stood_down` (lower is better; each is a run the slot didn't need) |
 | `review_keep_rate` | task review: sum `kept` / (sum `kept` + `reverted`), over the last 8 weeks |
 | `review_broke` | task review: sum `reverted_early` over the last 8 weeks (lower is better) |
 
