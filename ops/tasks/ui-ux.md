@@ -175,7 +175,11 @@ secrets); the run notes are built from it.
 
 Run it locally: `hilpd` with `HILP_DEV=1` and `node tools/pwa-dev.mjs`, as
 `deploy/pwa/README.md` and `tools/pwa-dev.mjs` say, with made-up Asks of every kind, urgency
-and answer type (the end-to-end test's fixtures show how). Then, with Playwright:
+and answer type (the end-to-end test's fixtures show how). This task runs at night: a new
+principal gets quiet hours 23:00 to 07:00 SAST, which holds every normal Ask and makes the
+end-to-end test and the screenshots time out, so set the test principal's
+`settings.quiet_hours` to null in the fresh database before `serve` (found on 2026-12-12).
+Then, with Playwright:
 
 - **Every screen and state:** sign-in and the server's sign-in and passkey pages, set-up, the
   inbox (empty, one Ask, many, every section), each kind of Ask and answer type, the answer
