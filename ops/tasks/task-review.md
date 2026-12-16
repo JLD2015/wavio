@@ -24,10 +24,30 @@ and measure the results, making sure we get improvements."):
   what the numbers show, never what seems better.
 - **No report** to him; he sees what changed in the app's *What's new* popup (step 9).
 
+**Efficiency** (owner, 2026-12-16: "Efficiency improvements should form part of this task. We
+need to make sure no redundant work is being done and that claude tokens are being used
+efficiently. It also needs to optimize scheduled tasks ensuring they run at the right time and
+that they run the right amount (e.g. we don't trigger them more than necessary). Additional
+scheduled tasks can be created or removed if it'll allow for optimized runs.", then: "It also
+need to make sure scheduled tasks run often enough."):
+
+- **Every run:** an efficiency audit, and the optimisations it finds, on every run, quiet
+  nights included (owner, 2026-12-16: "Note that the task should do an audit and make these
+  optimisations every time it runs.").
+- **No redundant work, tokens well spent:** every task, this one included, is judged on what
+  its runs cost as well as what they produced (step 5, *Efficiency*); a quiet night ends in a
+  few calls (step 1, *Is there anything to do?*), and only one run works a night (step 1, *One
+  run at a time*).
+- **Right time, right amount:** it may create, reschedule, switch off and remove the Wavio
+  scheduled tasks, its own included, so that each runs when its inputs are ready and as often
+  as its work needs: not more (runs that find nothing to do, runs that collide or time out),
+  and not less (work and his answers waiting a week, the same items carried run after run).
+  Step 7a says how, within *Permissions*.
+
 Done means: every task is on the roster; every run since the last review is measured and in
 `ops/review/metrics.csv`; every experiment whose window has closed has a verdict, and every
-loser is reverted; the night's new experiments are merged with their hypotheses; and nothing is
-left half-done.
+loser is reverted; the night's new experiments are merged with their hypotheses; every
+schedule matches what `ops/README.md` says it is; and nothing is left half-done.
 
 Wavio topic: `server/wavio-review`.
 
@@ -61,6 +81,9 @@ decisions for this task*.
    in Wavio, "no reports"); schedules and scheduled tasks; the protocol rules in
    `ops/docs/protocol-changes.md`; his design rules for the app (no bloat, cut before adding,
    native, no dependencies); and this *Fixed core*. Those are proposals to him (step 8).
+   Schedules and scheduled tasks are no longer only his: since 2026-12-16 this task changes
+   them itself, by experiment, within the scheduling rules in *Permissions* (step 7a); those
+   rules themselves stay his.
 6. **Its own experiments are judged like any other.** Changes to this file are measured on this
    task's own metrics (`ops/review/metrics.md`, *Task review*), and a change that makes the
    review worse is reverted like any other.
@@ -69,7 +92,11 @@ decisions for this task*.
 
 ## Read first
 
-All in full; if an output is cut off, read the rest before going on.
+Read these **only once step 1 has found that the night has work** (a quiet night reads only
+`ops/README.md`, this file and the last rows of `ops/review/metrics.csv`). Then read in full the
+files the night needs, and if an output is cut off, read the rest before going on: the task
+files of the tasks whose runs you measure or whose files you change, not every task file every
+night.
 
 - `ops/README.md`
 - **every** file in `ops/tasks/` (what you measure and change; follow only this file)
@@ -107,8 +134,36 @@ All in full; if an output is cut off, read the rest before going on.
   (`server/wavio-review`). Never answer, resolve or withdraw another task's Ask.
 - **Baserow** (database Wavio, token `wavio-tasks`, `ops/docs/baserow.md`): create, read and
   update rows of **Experiments**; never delete a row, never change a table or field.
-- **Scheduled tasks:** read only (`list_triggers`, for the roster and each run's `last_run`).
-  Never create, change, pause, enable, fire or delete one, this one included.
+- **Scheduled tasks** (owner, 2026-12-16, quoted above): read every one in this project
+  (`list_triggers`, `get_trigger`). Create, reschedule (`update_trigger` with
+  `cron_expression`), switch off or on (`enabled`) and delete the project's Wavio scheduled
+  tasks (those whose prompt names a file in `ops/tasks/`), this one included, only as step 7a
+  says, and only by these rules:
+  - **Purpose:** better-timed runs, fewer runs that find nothing to do, or more runs where work
+    waits too long; never to change what a task does.
+  - **Every schedule change is an experiment** (*Fixed core* rule 1), its row written first,
+    with the old cron, enabled state, id and full prompt in Notes so that a revert puts back
+    exactly what was there.
+  - **Times stay his:** overnight, 23:00 to 07:00 SAST (`ops/README.md`, *Overnight*); the code
+    audit's deploys inside the gateway window its file names; the weekly order kept (UI/UX
+    merges before the code audit, the code audit deploys before the app review builds, this
+    review after all three); never two tasks that write to this repository due within 2 hours
+    of each other; nothing due on Saturday night while UI/UX runs, unless UI/UX moves too.
+  - **Every task file keeps a scheduled task.** A scheduled task is removed only when its work
+    still runs (folded into another task's run, or replaced by a better-timed one); dropping a
+    task's job, or adding a task with a new job, is his (step 8).
+  - **Prompts:** these scheduled tasks' prompts can't be edited, so a prompt change means a new
+    scheduled task: created from this run's session (`create_new_session_on_fire: true`, so on
+    the "Wavio" environment), named `Wavio -> <name>`, push notifications on and email off like
+    the others, no connectors beyond the others', its prompt in the form `ops/README.md`
+    (*Adding a task*) gives; the old one is deleted only after the new one is listed, enabled,
+    with the right cron and `next_run_at`.
+  - **Records:** in the same night's PR, the new schedule and id in `ops/README.md`'s table, the
+    roster in `ops/review/metrics.md`, and the task's schedule line in its *Owner decisions*
+    (his quotes kept, a dated line added saying what moved and why, with the experiment id).
+  - **Never** fire a scheduled task, change a model, touch a scheduled task outside this
+    project or one that isn't a Wavio task, or have more than one schedule experiment open per
+    task.
 - **Email:** none. Graph only for the fallback alert when Wavio can't be used
   (`ops/docs/asks.md`).
 - **Limits:** none on the number of changes (owner, 2026-12-11); the *Fixed core* governs them.
@@ -125,6 +180,10 @@ All in full; if an output is cut off, read the rest before going on.
   is emailed to him; the measurements and notes are this task's memory, never sent.
 - **Merges need no approval** (owner, 2026-12-08: "You are allowed to automatically merge all
   PRs you don't need to wait for me.").
+- **Efficiency and scheduling are part of the job** (owner, 2026-12-16, quoted at the top): it
+  audits efficiency on every run and removes redundant work and wasted tokens from every task,
+  and it creates, reschedules and removes scheduled tasks itself so they run at the right time, not more often than needed and
+  often enough, within the scheduling rules in *Permissions*.
 - **The experiments live in Baserow** (owner, 2026-12-11: "Some of them actually set up an
   experiments table on Baserow for this. This makes a lot of sense."): one row per experiment in
   the **Experiments** table of the Baserow database **Wavio**, Wavio's own database and token,
@@ -151,6 +210,13 @@ Keep a running log in the scratchpad of what you read and what came back (never 
 
 ### 1. Can this run go ahead?
 
+- **One run at a time.** Before anything else: `get_session` (no id) gives your own session;
+  `list_triggers` gives this task's `last_run`. If another session of this task fired in the
+  last 8 hours and `get_session` on it says it is still working, or `origin/main` (after `git
+  fetch origin`) already has tonight's `task-review` row in `ops/review/metrics.csv`, or an open
+  `Wavio review <tonight>` PR exists, another run has the night: stop at once, changing nothing
+  and sending nothing. (An automatic continuation inside your own session is the same run:
+  carry on from what it already did.)
 - **Repository.** `JLD2015/wavio` checked out with write access (attach it with `add_repo` if
   it isn't); `git fetch origin`. If you can't get it, send a Wavio alert and stop.
 - **Wavio.** `python3 ops/tools/wavio.py me` must answer `mira.server@daltoncollective.com`.
@@ -160,6 +226,17 @@ Keep a running log in the scratchpad of what you read and what came back (never 
   without new evidence; `change`:
   as he worded it, if clear), and resolve it.
 - **Email.** Check the `MS_GRAPH_*` variables exist (don't print them); fallback alert only.
+- **Is there anything to do?** With the period of step 3, look only at: `list_triggers` (did any
+  roster task fire since the period start, and did any scheduled task change?); `git log
+  origin/main --since=<period start>` without this task's own commits (any task's notes, PRs or
+  file changes, a file added to or removed from `ops/tasks/`); `python3 ops/tools/wavio.py open
+  --all --days 35` (any `server/wavio*` Ask answered, expired or withdrawn since the period
+  start); and Baserow's Experiments rows with Status `running` or `extended` (any *Evaluate
+  after* on or before today). **If none:** a quiet night. Don't read *Read first* and don't
+  measure; still do the efficiency audit of step 7a from what you already have (the last rows
+  of `metrics.csv`, `list_triggers`), making any schedule change it calls for, then append the
+  `quiet` row of step 10, push it to `main` (or merge the night's PR if 7a changed anything),
+  and stop. That is most nights, and it should cost a handful of calls.
 
 ### 2. The roster: which tasks exist?
 
@@ -177,8 +254,9 @@ Then:
   of its own (`ops/review/metrics.md`, *Adding a task*); and start measuring from its first run.
   Its first **two** runs are baseline only: no experiment on a task before it has a baseline.
 - **A file with no scheduled task, or a scheduled task naming a missing file, or one switched
-  off:** a finding. Nothing you can fix (you never touch scheduled tasks): note it, and if a task
-  has missed two due runs, one alert on `server/wavio-review` (dedupe
+  off:** a finding. Fix it tonight by step 7a's rules if it is a missing or broken scheduled task
+  (recreate it from the README's prompt form, as an experiment); otherwise note it, and if a
+  task has missed two due runs, one alert on `server/wavio-review` (dedupe
   `server/wavio-review/roster/<task>`).
 - **A task removed** (its file gone): set its open experiments' rows to `superseded` (Notes:
   `task removed`),
@@ -204,8 +282,8 @@ you can't read is left empty with the reason in `note`, never estimated. Rows of
 whose late-arriving values (an Ask answered days later, a change reverted the week after) are
 now known are not rewritten: add the late value as a row with `kind` `late` for that run.
 
-**Nothing ran and nothing was answered:** go to step 6 (windows can still close), then step
-10, and stop. This is most nights.
+**Nothing ran and nothing was answered:** go to step 6 (windows can still close), step 7a
+(the efficiency audit runs every night), then step 10, and stop. This is most nights.
 
 ### 4. Is the live app healthy?
 
@@ -230,7 +308,18 @@ task file. Look first where the numbers are worst or getting worse, then at:
    item "left for next week" twice.
 5. **Did the tasks work together?** Collisions, a deploy that missed a merge, *What's new* items
    lost.
-6. **Cost:** time spent on steps that changed nothing; set-up the notes say took long.
+6. **Efficiency** (owner, 2026-12-16): what the run cost against what it produced. Redundant
+   work: files read in full that the run didn't need, the same thing worked out again that an
+   earlier run or a doc already settled, set-up the notes say took long, steps that changed
+   nothing, retries and timeouts, two runs doing the same work (duplicate runs, two tasks
+   checking the same thing). Timing: runs that found nothing to do (`idle`), runs cut off by
+   the usage limit or colliding with another task, runs whose inputs weren't ready yet (a merge
+   not deployed, his answer not in), runs inside a window that makes their checks fail.
+   Frequency, both ways: too often (a run that is mostly `idle`), and not often enough (his
+   answers waiting days for the next run, a backlog or `carried_over` that grows run after run,
+   the 5-fix limit leaving findings for weeks). The fix may be in the task's file (step 7) or
+   its schedule (step 7a); the metrics are `minutes`, `idle_share`, `runs_per_week`,
+   `carry_over`, `finish_rate` (`ops/review/metrics.md`).
 
 Write each as `<task> · <step> · <what> · <evidence> · <the metric it shows in>`. A finding no
 metric can show is a reason to **add a metric** (by its own experiment, *Fixed core* rule 4)
@@ -302,6 +391,34 @@ squashed commit's sha in `main` (*Commit*). If the
 merge is refused, leave the PR open, say so in the notes, and retry it first next night; nothing
 in it counts as started until it is merged (leave *Started* empty until then).
 
+### 7a. Schedules: the right time and the right number of runs
+
+**Every run, quiet nights included** (owner, 2026-12-16: "the task should do an audit and make
+these optimisations every time it runs"), audit efficiency and act on it: on a working night from
+the *Efficiency* findings of step 5 (and change task files for them in step 7); on a quiet night
+from the last rows of `metrics.csv` and `list_triggers`. Ask for each scheduled task: does it run when its inputs are ready, and as often
+as its work needs? Then, when the evidence supports it, change the schedule as an experiment
+(step 7's steps, within the scheduling rules in *Permissions*):
+
+- **Fewer runs:** a task whose runs are mostly `idle` runs less often, or only when there is
+  work; this task included (its weekday nights are mostly quiet: a lighter cadence for the
+  weekday nights is a fair first candidate, as long as his answers and closing windows still
+  get handled within a day or two).
+- **More runs:** a task whose work waits too long (his answers sit until next week, a backlog
+  that grows, the same items carried run after run) gets more runs, or a second scheduled task
+  for that part of its work.
+- **Better times:** a run moved so its inputs are ready, it doesn't collide with another task or
+  a window that breaks its checks, or it isn't the run the usage limit cuts off.
+- **Split or fold:** a task's light part (a check that usually finds nothing) and heavy part on
+  different cadences, or two tasks that do overlapping work run as one, when that costs fewer
+  runs for the same work.
+
+Primary metric: `runs_per_week`, `idle_share`, `minutes` or the waiting metric the change
+targets; guardrails always include `finish_rate` and the task's own output (`merged`,
+`fit_share`, `carry_over`); window: at least 2 of the task's runs and 2 weeks. A revert puts
+back the old schedule exactly (or recreates the old scheduled task from the prompt in the
+row's Notes) and fixes the records.
+
 ### 8. What only the owner can change
 
 Everything the *Fixed core* protects. Ask as step 7 says; never apply it yourself, even when the
@@ -324,7 +441,8 @@ deploys it on Sunday. New experiments, reverts and defect fixes get no item.
 ### 10. Measure yourself, and notes
 
 Append this run's own row to `ops/review/metrics.csv` (task `task-review`), with the metrics
-`ops/review/metrics.md` defines for it. On a night that measured, judged or changed anything,
+`ops/review/metrics.md` defines for it (on a quiet night: `quiet` 1, `idle` 1, the rest 0 or
+empty). On a night that measured, judged or changed anything,
 write `ops/notes/task-review/YYYY-MM-DD.md`, short: the roster and what changed in it; the runs
 measured; the verdicts; the new experiments; the findings left for later and why; what you
 couldn't check. Never secrets, Ask content or anyone's email address. Commit and push to `main`
