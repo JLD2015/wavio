@@ -29,8 +29,9 @@ he has to answer, do or know something. No run notes, summaries or status messag
 Wavio (`https://inbox.wavio.dev`, the owner's own server) is the only way a task reaches the
 owner with something he must answer, do or know at once: questions, approvals, requests
 and alerts (owner, 2026-12-08: "I want to stop using Slack"). It replaced Slack on
-2026-12-08; nothing is posted to Slack any more. Formal reports still go by email
-(`ops/README.md`, Talking to the owner; owner, 2026-12-08: "Keep reports by email for now").
+2026-12-08; nothing is posted to Slack any more. There are no reports, by email or otherwise
+(owner, 2026-12-10, `ops/README.md`, *Owner decisions for all tasks*); email is only the
+fallback alert when Wavio can't be used.
 
 Every call goes through `ops/tools/wavio.py` (JSON in, JSON out). The agent's token is a
 network secret of this repository's cloud environment for `inbox.wavio.dev`: the egress
