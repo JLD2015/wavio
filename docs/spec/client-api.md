@@ -76,7 +76,8 @@ Any other app publishes its own over HTTPS at the URL that is its client id. `cl
 MUST equal the URL it is served from, and `redirect_uris` MUST list every redirect URI the
 app uses. *Native:* a private-use URI scheme the app owns (RFC 8252), or an `https`
 universal link. Servers fetch the document when the person signs in and
-cache it for up to 10 minutes; they refuse redirects and private addresses.
+cache it for up to 10 minutes; they refuse redirects and private addresses, and a client id
+longer than 512 characters.
 
 ### The flow
 
