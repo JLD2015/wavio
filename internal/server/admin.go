@@ -52,7 +52,13 @@ func (a *Admin) SetPassword(ctx context.Context, addr, password string) error {
 	if err != nil {
 		return err
 	}
-	return one(a.DB.ExecContext(ctx, `UPDATE principals SET password_hash = ? WHERE id = ?`, h, strings.ToLower(addr)))
+	addr = strings.ToLower(addr)
+	if err := one(a.DB.ExecContext(ctx, `UPDATE principals SET password_hash = ? WHERE id = ?`, h, addr)); err != nil {
+		return err
+	}
+	// A new password ends every session (setup.go does the same on a reset).
+	_, err = a.DB.ExecContext(ctx, `DELETE FROM tokens WHERE principal = ?`, addr)
+	return err
 }
 
 // EnableTOTP sets a new authenticator secret and returns its otpauth URI.
