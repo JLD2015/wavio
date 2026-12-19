@@ -100,8 +100,10 @@ func (s *Server) clientPasskeyOptions(w http.ResponseWriter, r *http.Request, c 
 }
 
 // clientRegisterPasskey stores a new passkey. On the principal's first
-// device it is trusted at once; from a verified device it is active; from
-// any other device it waits, with the device, for approval.
+// device it is trusted at once; from a verified device it is active once an
+// existing credential vouches for it (a passkey assertion, or a native app's
+// device key, over the hilp.passkey.add payload); from any other device it
+// waits, with the device, for approval.
 func (s *Server) clientRegisterPasskey(w http.ResponseWriter, r *http.Request, c *clientCtx) {
 	raw, p := readBody(w, r)
 	if p != nil {
@@ -111,6 +113,10 @@ func (s *Server) clientRegisterPasskey(w http.ResponseWriter, r *http.Request, c
 	var req struct {
 		Credential webauthn.RegistrationJSON `json:"credential"`
 		Name       string                    `json:"name"`
+		// From a verified device: proof by an existing credential that the
+		// person, not only a bearer token, adds this passkey (W-14).
+		Proof     *webauthn.Assertion `json:"proof"`
+		Signature string              `json:"signature"`
 	}
 	if p := decodeJSON(raw, &req); p != nil {
 		writeProblem(w, p)
@@ -141,6 +147,20 @@ func (s *Server) clientRegisterPasskey(w http.ResponseWriter, r *http.Request, c
 		var activated any
 		switch {
 		case c.Status == "verified":
+			kid := crypto.Thumbprint(cred.JWK)
+			switch {
+			case req.Proof != nil:
+				payload, _ := model.DevicePayload("hilp.passkey.add", c.Principal, c.Device, kid)
+				if _, p := t.verifyPasskey(c.Principal, *req.Proof, payload); p != nil {
+					return p
+				}
+			case req.Signature != "" && c.JWK != "":
+				if p := verifyDeviceSig(c, "hilp.passkey.add", c.Device, kid, req.Signature); p != nil {
+					return p
+				}
+			default:
+				return &model.Problem{Status: 403, Code: "proof_required", Detail: "a verified device adds a passkey only with a proof by an existing passkey (or its device key) over the hilp.passkey.add payload"}
+			}
 			status, activated = "active", ts(t.now)
 		case others == 0:
 			// The principal's first device is trusted on first use.

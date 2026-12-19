@@ -102,3 +102,14 @@ each. Each can be revisited while the protocol is a draft.
   "Something else" as the last option of a choice and "Type your own answer" on confirm,
   multi, number, amount, date, form and done answers. A note qualifies an offered answer; an
   own answer replaces it.
+- **A verified device adds a passkey only with a proof by an existing credential** (owner,
+  2026-12-16, "yes" in Wavio to the code audit's W-14 question). Before, a verified device's
+  bearer token alone registered a passkey that was active at once, so a leaked one-hour
+  access token became a lasting key that signs A2 approvals. Now `POST
+  /client/v1/webauthn/register` from a verified device needs a passkey assertion (or a native
+  device-key signature) over a `hilp.passkey.add` payload naming the device and the new key,
+  else `403 proof_required`. A breaking Client API change for a verified device only; it
+  stays `2027-01` without a side-by-side old version, because the old behaviour is the hole
+  itself, the agent side is untouched, and the PWA never registers a passkey from a verified
+  device (it does so only while the device is `new`), so no shipped client changes
+  (2026-12-20).

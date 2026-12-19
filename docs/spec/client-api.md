@@ -189,12 +189,21 @@ answers `403 device_unverified`.
    The server checks the challenge, that `clientDataJSON.origin` is the server's own origin
    (discovery, `webauthn.origin`), the `rp.id` hash, and that user presence and user
    verification were both performed. Attestation is not checked. Errors:
-   `422 bad_challenge`, `422 bad_credential`, `409 key_exists`.
+   `422 bad_challenge`, `422 bad_credential`, `409 key_exists`, `403 proof_required`,
+   `422 bad_signature`.
 
 The answer is the device (section 8), with its `passkey`:
 
 - the principal's **first** device becomes `verified` and the passkey `active`;
-- from a device that is already verified, the passkey is `active` at once;
+- from a device that is already verified, the request MUST also carry a proof by an existing
+  credential, and the passkey is then `active` at once. The proof is a passkey assertion by
+  one of the principal's active passkeys (`"proof": {"type": "webauthn", …}` as in
+  `verify-self`, challenge = base64url(SHA-256(payload))), or a native app's device-key
+  signature (`"signature"`, as in device verification below), over the RFC 8785 canonical
+  JSON of
+  `{"device":"<this device id>","hilp":"2027-01","key_id":"<the new passkey's RFC 7638 thumbprint>","principal":"sam@fernhill.example","purpose":"hilp.passkey.add"}`.
+  Without one: `403 proof_required`. (A bearer token alone must never mint a key that signs
+  approvals.)
 - otherwise the device becomes `pending` and the passkey `pending`, until the device is
   verified (below).
 
