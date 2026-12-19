@@ -1,8 +1,28 @@
 {
- "id": "2026-12-19-ui",
- "date": "2026-12-19",
+ "id": "2026-12-20",
+ "date": "2026-12-20",
  "title": "What’s new",
  "items": [
+  {
+   "title": "A password reset signs every device out",
+   "detail": "Resetting your password used to leave every phone signed in, so a leaked password couldn’t be fully shut out; now a reset ends every session."
+  },
+  {
+   "title": "A new passkey needs one you already have",
+   "detail": "A signed-in phone could add a passkey for approvals without your existing passkey; now adding one needs Face ID with a passkey you already use."
+  },
+  {
+   "title": "Standing rules stay on their own topic",
+   "detail": "A rule could reach questions about other topics through special characters in its topic; now it covers only the topic it was made for."
+  },
+  {
+   "title": "Amounts keep every decimal",
+   "detail": "An amount like ¥1 000.5 was rounded to ¥1 001; now it shows exactly what the assistant sent."
+  },
+  {
+   "title": "The sign-in page can’t fill up the server",
+   "detail": "Anyone could make the sign-in page remember endless made-up app addresses and use up memory; it now keeps only a small number."
+  },
   {
    "title": "Stronger colours with Increase Contrast",
    "detail": "If Increase Contrast is on in your iPhone’s settings, Wavio now uses Apple’s stronger colours too, so blue links and labels are easier to read."
