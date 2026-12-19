@@ -105,6 +105,11 @@ for (const [scheme, want] of [['light', '#1e6ef4'], ['dark', '#5cb8ff']]) {
   if (got !== want) throw new Error(`Increase Contrast (${scheme}): --accent ${got}`);
 }
 await d1.page.emulateMedia({ colorScheme: 'light', contrast: 'no-preference' });
+// A phone on its side: the answer bar is one row, and leaves the Ask most of the screen.
+await d1.page.setViewportSize({ width: 844, height: 390 });
+{ const h = (await d1.page.locator('.dock').boundingBox()).height;
+  if (h > 90) throw new Error('landscape answer bar is ' + h + ' px tall'); }
+await d1.page.setViewportSize({ width: 390, height: 844 });
 // The amount and the note are separate cards, spaced like every other answer.
 { const [a, b] = await Promise.all(['.amount', '.std-answer > textarea'].map((sel) => d1.page.locator(sel).first().boundingBox()));
   if (b.y - (a.y + a.height) < 8) throw new Error('amount and note touch: ' + (b.y - a.y - a.height)); }

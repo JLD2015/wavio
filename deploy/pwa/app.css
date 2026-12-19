@@ -441,6 +441,14 @@ button.own-switch { font-size: .9rem; font-weight: 500; }
 .dock-inner > .dock-primary:last-child { margin-bottom: 8px; }
 html.kb-open .dock { padding-bottom: 10px; }
 html.kb-open .dock-secondary { display: none; }
+/* A phone on its side: one row, so the answer bar leaves room for the Ask. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .dock { padding: 8px max(16px, env(safe-area-inset-right)) calc(8px + var(--safe-bottom)) max(16px, env(safe-area-inset-left)); }
+  .dock-inner { flex-direction: row; align-items: center; gap: 8px; }
+  .dock-primary { flex: 1; min-width: 0; }
+  .dock-inner > .dock-primary:last-child { margin-bottom: 0; }
+  .dock-secondary { flex-wrap: nowrap; }
+}
 
 /* ---- Sheets ---- */
 
