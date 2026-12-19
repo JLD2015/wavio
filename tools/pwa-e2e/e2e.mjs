@@ -247,6 +247,8 @@ await d1.page.waitForSelector('button:has-text("Approve")', { timeout: 40000 });
 await d1.page.screenshot({ path: shots + '11-settings.png', fullPage: true });
 // The time zone shows in full, not cut off.
 if (await d1.page.locator('input[aria-label="Time zone"]').evaluate((e) => e.scrollWidth > e.clientWidth)) throw new Error('the time zone is cut off');
+// A choice in a row is an iOS pop-up button: no box around the value.
+if ((await d1.page.locator('select[aria-label="Lock screen shows"]').evaluate((e) => getComputedStyle(e).backgroundColor)) !== 'rgba(0, 0, 0, 0)') throw new Error('the Lock screen choice has a box');
 await d1.page.click('button:has-text("Approve")');
 log('code on device 1:', await d1.page.textContent('.sheet .code'), 'matches:', (await d1.page.textContent('.sheet .code')) === code);
 await d1.page.screenshot({ path: shots + '11b-approve-device.png' });
