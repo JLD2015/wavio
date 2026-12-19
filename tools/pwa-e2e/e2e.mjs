@@ -92,6 +92,12 @@ s = await state(ap); log('approval:', s.state, JSON.stringify(s.responses?.[0]?.
 hasNote(s, 'Pay it from the Capitec account');
 
 await open(am); await d1.page.screenshot({ path: shots + '06-amount-test.png', fullPage: true });
+// Without set answers there is no "None of these": the link says what it does, and back.
+{ const t = async () => (await d1.page.textContent('button.own-switch')).trim();
+  if (await t() !== 'Answer in your own words') throw new Error('amount own link: ' + await t());
+  await d1.page.click('button.own-switch');
+  if (await t() !== 'Enter an amount') throw new Error('amount own link, back: ' + await t());
+  await d1.page.click('button.own-switch'); }
 // Increase Contrast uses Apple's increased-contrast blue, in light and dark.
 for (const [scheme, want] of [['light', '#1e6ef4'], ['dark', '#5cb8ff']]) {
   await d1.page.emulateMedia({ colorScheme: scheme, contrast: 'more' });
@@ -148,6 +154,7 @@ await d1.page.waitForTimeout(1500);
 s = await state(oc); log('own answer (choice):', s.state, JSON.stringify(s.responses?.[0]?.value));
 if (JSON.stringify(s.responses?.[0]?.value) !== '{"text":"I already replied to her myself this morning"}') throw new Error('choice own answer wrong');
 await open(ob);
+if ((await d1.page.textContent('button.own-switch')).trim() !== 'None of these fit? Type your own answer') throw new Error('confirm own link text');
 await d1.page.click('button.own-switch');
 if (await d1.page.isVisible('button:has-text("Yes")')) throw new Error('confirm buttons still shown in own mode');
 await d1.page.fill('textarea.own-text:visible', 'Keep 30 days, then archive to B2');

@@ -377,6 +377,7 @@ details .facts { box-shadow: none; border-top: 1px solid var(--line); border-rad
 
 /* Answering */
 .answer, .inputs, .std-answer, .own-answer { display: flex; flex-direction: column; gap: 10px; }
+button.own-switch { font-size: .9rem; font-weight: 500; }
 .options { background: var(--surface); border-radius: 22px; box-shadow: var(--shadow); overflow: hidden; }
 .option-wrap + .option-wrap, .check-option + .check-option { border-top: 1px solid var(--line); }
 .option {

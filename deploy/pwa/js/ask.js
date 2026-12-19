@@ -514,13 +514,17 @@ function answerForm(ask, cur, spec, ctx) {
       send(b, { text: t });
     }, { glyph: 'send' });
     ownBtn.hidden = true;
-    const link = h('button', { type: 'button', class: 'link own-switch' }, 'None of these fit? Type your own answer');
+    // "None of these" only where there are answers to choose from.
+    const offered = type === 'confirm' || type === 'multi';
+    const toOwn = offered ? 'None of these fit? Type your own answer' : 'Answer in your own words';
+    const back = offered ? 'Use the suggested answers' : { number: 'Enter a number', amount: 'Enter an amount', date: 'Pick a date', form: 'Fill in the form' }[type];
+    const link = h('button', { type: 'button', class: 'link own-switch' }, toOwn);
     const setOwn = (on) => {
       std.hidden = on;
       ownWrap.hidden = !on;
       ownBtn.hidden = !on;
       for (const b of stdPrimaries) b.hidden = on;
-      link.textContent = on ? 'Use the suggested answers' : 'None of these fit? Type your own answer';
+      link.textContent = on ? back : toOwn;
       pairing();
       if (on) own.focus();
     };
