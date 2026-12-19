@@ -92,6 +92,24 @@ s = await state(ap); log('approval:', s.state, JSON.stringify(s.responses?.[0]?.
 hasNote(s, 'Pay it from the Capitec account');
 
 await open(am); await d1.page.screenshot({ path: shots + '06-amount-test.png', fullPage: true });
+// Without set answers there is no "None of these": the link says what it does, and back.
+{ const t = async () => (await d1.page.textContent('button.own-switch')).trim();
+  if (await t() !== 'Answer in your own words') throw new Error('amount own link: ' + await t());
+  await d1.page.click('button.own-switch');
+  if (await t() !== 'Enter an amount') throw new Error('amount own link, back: ' + await t());
+  await d1.page.click('button.own-switch'); }
+// Increase Contrast uses Apple's increased-contrast blue, in light and dark.
+for (const [scheme, want] of [['light', '#1e6ef4'], ['dark', '#5cb8ff']]) {
+  await d1.page.emulateMedia({ colorScheme: scheme, contrast: 'more' });
+  const got = await d1.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
+  if (got !== want) throw new Error(`Increase Contrast (${scheme}): --accent ${got}`);
+}
+await d1.page.emulateMedia({ colorScheme: 'light', contrast: 'no-preference' });
+// A phone on its side: the answer bar is one row, and leaves the Ask most of the screen.
+await d1.page.setViewportSize({ width: 844, height: 390 });
+{ const h = (await d1.page.locator('.dock').boundingBox()).height;
+  if (h > 90) throw new Error('landscape answer bar is ' + h + ' px tall'); }
+await d1.page.setViewportSize({ width: 390, height: 844 });
 // The amount and the note are separate cards, spaced like every other answer.
 { const [a, b] = await Promise.all(['.amount', '.std-answer > textarea'].map((sel) => d1.page.locator(sel).first().boundingBox()));
   if (b.y - (a.y + a.height) < 8) throw new Error('amount and note touch: ' + (b.y - a.y - a.height)); }
@@ -141,6 +159,7 @@ await d1.page.waitForTimeout(1500);
 s = await state(oc); log('own answer (choice):', s.state, JSON.stringify(s.responses?.[0]?.value));
 if (JSON.stringify(s.responses?.[0]?.value) !== '{"text":"I already replied to her myself this morning"}') throw new Error('choice own answer wrong');
 await open(ob);
+if ((await d1.page.textContent('button.own-switch')).trim() !== 'None of these fit? Type your own answer') throw new Error('confirm own link text');
 await d1.page.click('button.own-switch');
 if (await d1.page.isVisible('button:has-text("Yes")')) throw new Error('confirm buttons still shown in own mode');
 await d1.page.fill('textarea.own-text:visible', 'Keep 30 days, then archive to B2');
@@ -228,6 +247,8 @@ await d1.page.waitForSelector('button:has-text("Approve")', { timeout: 40000 });
 await d1.page.screenshot({ path: shots + '11-settings.png', fullPage: true });
 // The time zone shows in full, not cut off.
 if (await d1.page.locator('input[aria-label="Time zone"]').evaluate((e) => e.scrollWidth > e.clientWidth)) throw new Error('the time zone is cut off');
+// A choice in a row is an iOS pop-up button: no box around the value.
+if ((await d1.page.locator('select[aria-label="Lock screen shows"]').evaluate((e) => getComputedStyle(e).backgroundColor)) !== 'rgba(0, 0, 0, 0)') throw new Error('the Lock screen choice has a box');
 await d1.page.click('button:has-text("Approve")');
 log('code on device 1:', await d1.page.textContent('.sheet .code'), 'matches:', (await d1.page.textContent('.sheet .code')) === code);
 await d1.page.screenshot({ path: shots + '11b-approve-device.png' });

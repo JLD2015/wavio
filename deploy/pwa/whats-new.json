@@ -1,47 +1,23 @@
 {
- "id": "2026-12-13",
- "date": "2026-12-13",
+ "id": "2026-12-19-ui",
+ "date": "2026-12-19",
  "title": "What’s new",
  "items": [
   {
-   "title": "Approvals show exactly what you sign",
-   "detail": "Two details could look identical, or text could be reversed on screen; now every detail of an approval is shown exactly as your Face ID signs it."
+   "title": "Stronger colours with Increase Contrast",
+   "detail": "If Increase Contrast is on in your iPhone’s settings, Wavio now uses Apple’s stronger colours too, so blue links and labels are easier to read."
   },
   {
-   "title": "A bad passkey message can't crash your inbox",
-   "detail": "Anyone signed in could send a small, crafted passkey message that used up the server's memory and restarted it; such messages are now refused."
+   "title": "Answer bar fits when your phone is on its side",
+   "detail": "In landscape the answer buttons sit in one slim row, so you can still read the question above them."
   },
   {
-   "title": "Fake sign-ins can't slow your inbox down",
-   "detail": "A flood of sign-in attempts with made-up addresses could tie up the server; now only two password checks run at once."
+   "title": "Clearer “own words” link",
+   "detail": "On amounts, dates and forms the link now says “Answer in your own words” and is quieter, so it no longer competes with your answer."
   },
   {
-   "title": "No question gets lost when two are merged",
-   "detail": "When an assistant asked the same thing as another, its question could vanish if the first was closed early; now it comes back to your inbox."
-  },
-  {
-   "title": "Built with the latest secure Go",
-   "detail": "The server was built with an older Go that had known security bugs; it now uses Go 1.27.5, which has none that affect Wavio."
-  },
-  {
-   "title": "No keyboard when you choose Later or Decline",
-   "detail": "The note is optional, so the keyboard stays down and the choices stay in view; Ask back still opens ready to type."
-  },
-  {
-   "title": "Amounts look like money",
-   "detail": "A recommended or answered amount reads the way your iPhone writes money, such as R 18 500,00, instead of 18500.00."
-  },
-  {
-   "title": "Amounts stay on one line",
-   "detail": "An amount in a question, such as R 18 420.55, no longer breaks in the middle at the end of a line."
-  },
-  {
-   "title": "Your time zone shows in full",
-   "detail": "Settings no longer cuts off a long time zone like Africa/Johannesburg."
-  },
-  {
-   "title": "VoiceOver reads this sheet by its title",
-   "detail": "It used to call it “What’s fixed”."
+   "title": "Choices in Settings look like iOS",
+   "detail": "The Lock screen choice shows its value in grey with up and down arrows, like Apple’s own settings, and leaves room for the description."
   }
  ]
 }
