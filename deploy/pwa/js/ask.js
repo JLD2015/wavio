@@ -111,7 +111,10 @@ function describeValue(spec, v) {
 function money({ amount, currency }) {
   const places = (String(amount).split('.')[1] || '').length;
   try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency, ...(places > 2 ? { maximumFractionDigits: places } : {}) }).format(Number(amount));
+    // At least the currency's own decimals, and never fewer than the agent gave
+    // (1000.5 JPY is ¥1,000.5, not ¥1,001).
+    const std = new Intl.NumberFormat(undefined, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: Math.max(places, std) }).format(Number(amount));
   } catch {
     return currency + ' ' + amount;
   }
