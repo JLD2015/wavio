@@ -38,6 +38,22 @@
     --float: 0 12px 40px -6px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(255, 255, 255, .08);
   }
 }
+/* Increase Contrast (iOS Settings, Accessibility): Apple's increased-contrast
+   system colours (HIG, Color, Specifications). In dark mode the colours that
+   fill behind white text or glyphs (buttons, the badge, the kind of Ask) keep
+   theirs: Apple's lighter dark variants would put white on a pale fill. */
+@media (prefers-contrast: more) {
+  :root {
+    --accent: #1e6ef4; --primary: #1e6ef4; --question: #1e6ef4; --verified: #1e6ef4; --approval: #564ade; --request: #008198;
+    --alert: #e9152d; --bad: #e9152d; --warn: #c55300; --ok: #008932; --notice: #6c6c70; --ink-3: #6c6c70; --line: rgba(60, 60, 67, .32);
+  }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root {
+    --accent: #5cb8ff; --primary: #0a84ff; --question: #0a84ff; --verified: #5cb8ff; --approval: #5e5ce6; --request: #40c8e0;
+    --alert: #ff453a; --bad: #ff453a; --warn: #ffa056; --ok: #4ad968; --notice: #aeaeb2; --ink-2: #aeaeb2; --ink-3: #8e8e93; --line: rgba(124, 124, 128, .8);
+  }
+}
 
 /* ---- Base: behave like an app, not a page ---- */
 

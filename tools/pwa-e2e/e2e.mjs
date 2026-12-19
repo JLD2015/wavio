@@ -92,6 +92,13 @@ s = await state(ap); log('approval:', s.state, JSON.stringify(s.responses?.[0]?.
 hasNote(s, 'Pay it from the Capitec account');
 
 await open(am); await d1.page.screenshot({ path: shots + '06-amount-test.png', fullPage: true });
+// Increase Contrast uses Apple's increased-contrast blue, in light and dark.
+for (const [scheme, want] of [['light', '#1e6ef4'], ['dark', '#5cb8ff']]) {
+  await d1.page.emulateMedia({ colorScheme: scheme, contrast: 'more' });
+  const got = await d1.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
+  if (got !== want) throw new Error(`Increase Contrast (${scheme}): --accent ${got}`);
+}
+await d1.page.emulateMedia({ colorScheme: 'light', contrast: 'no-preference' });
 // The amount and the note are separate cards, spaced like every other answer.
 { const [a, b] = await Promise.all(['.amount', '.std-answer > textarea'].map((sel) => d1.page.locator(sel).first().boundingBox()));
   if (b.y - (a.y + a.height) < 8) throw new Error('amount and note touch: ' + (b.y - a.y - a.height)); }
