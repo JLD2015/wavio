@@ -86,12 +86,23 @@ type metaEntry struct {
 	err error
 }
 
+// maxMetaEntries bounds the cache: anyone can make the server look up a
+// client_id, so neither the number nor the length of the ids it keeps may grow
+// without limit.
+const (
+	maxMetaEntries  = 256
+	maxClientIDSize = 512
+)
+
 type metadataCache struct {
 	mu      sync.Mutex
 	entries map[string]metaEntry
 }
 
 func (s *Server) validClientIDURL(id string) bool {
+	if len(id) > maxClientIDSize {
+		return false
+	}
 	u, err := url.Parse(id)
 	if err != nil || u.Fragment != "" || u.User != nil || u.Host == "" || u.Path == "" || u.Path == "/" {
 		return false
@@ -117,6 +128,20 @@ func (s *Server) clientMetadata(ctx context.Context, id string) (*ClientMetadata
 	}
 	md, err := s.fetchMetadata(ctx, id)
 	s.meta.mu.Lock()
+	if len(s.meta.entries) >= maxMetaEntries {
+		// Make room: drop failures and stale entries first, then anything.
+		for k, e := range s.meta.entries {
+			if e.err != nil || time.Since(e.at) >= 10*time.Minute {
+				delete(s.meta.entries, k)
+			}
+		}
+		for k := range s.meta.entries {
+			if len(s.meta.entries) < maxMetaEntries {
+				break
+			}
+			delete(s.meta.entries, k)
+		}
+	}
 	s.meta.entries[id] = metaEntry{md: md, at: time.Now(), err: err}
 	s.meta.mu.Unlock()
 	return md, err

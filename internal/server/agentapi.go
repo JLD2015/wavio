@@ -563,7 +563,8 @@ func (s *Server) agentPolicies(w http.ResponseWriter, r *http.Request, ag *agent
 		args = append(args, p)
 	}
 	if t := r.URL.Query().Get("topic"); t != "" {
-		q += ` AND (topic = '' OR topic = ? OR ? LIKE topic || '/%')`
+		// A literal prefix match: LIKE would treat "_" in a topic as a wildcard.
+		q += ` AND (topic = '' OR topic = ? OR substr(?, 1, length(topic) + 1) = topic || '/')`
 		args = append(args, t, t)
 	}
 	rows, err := s.db.QueryContext(r.Context(), q+` ORDER BY created_at`, args...)

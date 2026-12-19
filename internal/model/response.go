@@ -115,6 +115,9 @@ func ValidateResponse(r *Response, spec *AnswerSpec, now time.Time) *Problem {
 	if r.StandingRule != nil && (strings.TrimSpace(r.StandingRule.Text) == "" || utf8.RuneCountInString(r.StandingRule.Text) > 1000) {
 		return invalid("standing_rule.text is 1 to 1000 characters")
 	}
+	if r.StandingRule != nil && r.StandingRule.Topic != "" && (len(r.StandingRule.Topic) > 128 || !topicRe.MatchString(r.StandingRule.Topic)) {
+		return invalid("standing_rule.topic must be lower-case segments separated by /")
+	}
 	if r.Proof != nil && r.Proof.Type != "device-key" && r.Proof.Type != "webauthn" {
 		return invalid("proof.type must be webauthn or device-key")
 	}

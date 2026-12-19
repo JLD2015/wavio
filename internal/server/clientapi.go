@@ -519,8 +519,9 @@ func (s *Server) clientListAsks(w http.ResponseWriter, r *http.Request, c *clien
 		return
 	}
 	if t := q.Get("topic"); t != "" {
-		where += ` AND (topic = ? OR topic LIKE ? || '/%')`
-		args = append(args, t, t)
+		// A literal prefix match: LIKE would treat "_" and "%" as wildcards.
+		where += ` AND (topic = ? OR substr(topic, 1, length(?) + 1) = ? || '/')`
+		args = append(args, t, t, t)
 	}
 	if b, ok := parseCursor(q.Get("before")); ok && b > 0 {
 		where += ` AND seq < ?`

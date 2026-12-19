@@ -76,7 +76,8 @@ Any other app publishes its own over HTTPS at the URL that is its client id. `cl
 MUST equal the URL it is served from, and `redirect_uris` MUST list every redirect URI the
 app uses. *Native:* a private-use URI scheme the app owns (RFC 8252), or an `https`
 universal link. Servers fetch the document when the person signs in and
-cache it for up to 10 minutes; they refuse redirects and private addresses.
+cache it for up to 10 minutes; they refuse redirects and private addresses, and a client id
+longer than 512 characters.
 
 ### The flow
 
@@ -188,12 +189,21 @@ answers `403 device_unverified`.
    The server checks the challenge, that `clientDataJSON.origin` is the server's own origin
    (discovery, `webauthn.origin`), the `rp.id` hash, and that user presence and user
    verification were both performed. Attestation is not checked. Errors:
-   `422 bad_challenge`, `422 bad_credential`, `409 key_exists`.
+   `422 bad_challenge`, `422 bad_credential`, `409 key_exists`, `403 proof_required`,
+   `422 bad_signature`.
 
 The answer is the device (section 8), with its `passkey`:
 
 - the principal's **first** device becomes `verified` and the passkey `active`;
-- from a device that is already verified, the passkey is `active` at once;
+- from a device that is already verified, the request MUST also carry a proof by an existing
+  credential, and the passkey is then `active` at once. The proof is a passkey assertion by
+  one of the principal's active passkeys (`"proof": {"type": "webauthn", …}` as in
+  `verify-self`, challenge = base64url(SHA-256(payload))), or a native app's device-key
+  signature (`"signature"`, as in device verification below), over the RFC 8785 canonical
+  JSON of
+  `{"device":"<this device id>","hilp":"2027-01","key_id":"<the new passkey's RFC 7638 thumbprint>","principal":"sam@fernhill.example","purpose":"hilp.passkey.add"}`.
+  Without one: `403 proof_required`. (A bearer token alone must never mint a key that signs
+  approvals.)
 - otherwise the device becomes `pending` and the passkey `pending`, until the device is
   verified (below).
 
@@ -473,7 +483,9 @@ act.
 ### Standing rules
 
 Any response may carry `"standing_rule": {"text": "Always restart it above 90%"}` (and
-optionally `"topic"`, defaulting to the Ask's): "and from now on, do this". The server keeps
+optionally `"topic"`, defaulting to the Ask's, in the same form as an Ask's topic, else
+`422 invalid`): "and from now on, do this". A rule's topic covers itself and the topics below
+it, matched literally. The server keeps
 it as a policy that the agent reads before asking again. The person sees and revokes them
 in `policies` (section 8).
 
