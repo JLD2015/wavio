@@ -483,7 +483,9 @@ act.
 ### Standing rules
 
 Any response may carry `"standing_rule": {"text": "Always restart it above 90%"}` (and
-optionally `"topic"`, defaulting to the Ask's): "and from now on, do this". The server keeps
+optionally `"topic"`, defaulting to the Ask's, in the same form as an Ask's topic, else
+`422 invalid`): "and from now on, do this". A rule's topic covers itself and the topics below
+it, matched literally. The server keeps
 it as a policy that the agent reads before asking again. The person sees and revokes them
 in `policies` (section 8).
 
