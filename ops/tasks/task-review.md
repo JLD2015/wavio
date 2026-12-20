@@ -281,7 +281,8 @@ The **period** starts at the newest row this task wrote in `ops/review/metrics.c
 - its run notes on `main` (`git log --since=<period start> -- ops/notes/<task>/`);
 - its PRs and their checks, its commits, and later PRs that reverted or re-fixed its work;
 - its Asks in Wavio, with their answers;
-- `list_triggers`' `last_run` (fired, and whether it finished);
+- `list_triggers`' `last_run` (fired, and whether it finished), and `get_session` on its
+  session (start, last update and `usage.cost_usd`, for `minutes` and `cost_usd`);
 - the live app from outside (`/healthz`, `/app/`, `sw.js`'s `VERSION` against `main` after a
   deploy).
 
@@ -329,7 +330,7 @@ task file. Look first where the numbers are worst or getting worse, then at:
    Frequency, both ways: too often (a run that is mostly `idle`), and not often enough (his
    answers waiting days for the next run, a backlog or `carried_over` that grows run after run,
    the 5-fix limit leaving findings for weeks). The fix may be in the task's file (step 7) or
-   its schedule (step 7a); the metrics are `minutes`, `idle_share`, `runs_per_week`,
+   its schedule (step 7a); the metrics are `minutes`, `cost`, `idle_share`, `runs_per_week`,
    `carry_over`, `finish_rate` (`ops/review/metrics.md`).
 
 Write each as `<task> · <step> · <what> · <evidence> · <the metric it shows in>`. A finding no
