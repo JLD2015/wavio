@@ -176,7 +176,11 @@ The end-to-end review described at the top. Run the tests, `go vet`, `govulnchec
 throwaway static analysis you choose (removed afterwards); read the code; exercise the running
 server locally (`HILP_DEV=1`, as `README.md` says) the way an attacker and a careless client
 would. Check the PWA in a real browser (Playwright is installed), the website's pages and
-links, and that the specification and the code agree.
+links, and that the specification and the code agree. This task runs at night: a new
+principal gets quiet hours 23:00 to 07:00 SAST, which holds every normal Ask and makes the PWA
+end-to-end test time out, so set the test principal's `settings.quiet_hours` to null in the
+fresh database before `serve`, and stop any local `hilpd serve` left from an earlier run before
+the next one (found on 2026-12-20).
 
 Each finding: severity by real risk (Critical: exploitable now, or the owner's Asks, approvals
 or passkeys at risk; High: a serious bug or a failed safeguard; Medium: a weakness with a
