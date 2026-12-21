@@ -136,9 +136,9 @@ func (s *Server) sendWebPush(ctx context.Context, p pusher, j pushJob, count int
 	var keys struct{ P256dh, Auth string }
 	json.Unmarshal(p.Data, &keys)
 	msg := map[string]any{"event": j.event, "ask": j.ask, "urgency": j.urgency, "counts": map[string]int{"open": count}, "server": s.cfg.PublicURL}
-	if j.event == "closed" {
-		// Nothing to preview: the app only takes the Ask's notification away.
-	} else if p := s.preview(ctx, j); p != nil {
+	// A "closed" push carries the preview too: the app replaces the Ask's
+	// notification with one saying it is no longer needed (sw.js, closeAsk).
+	if p := s.preview(ctx, j); p != nil {
 		msg["agent"], msg["kind"] = p.Agent, p.Kind
 		if p.Title != "" {
 			msg["title"] = p.Title

@@ -3,6 +3,18 @@
 import { call, discover } from './api.js';
 import { unb64url, b64url } from './enc.js';
 
+// True when notifications are allowed but this device stopped receiving
+// them and needs a tap to turn them back on.
+let lost = false;
+export const isLost = () => lost;
+export const isOff = () => turnedOff();
+export const events = new EventTarget();
+// Set when the person turned notifications off here, so a launch doesn't
+// subscribe again behind their back.
+const OFF = 'hilp-push-off';
+const turnedOff = () => { try { return localStorage.getItem(OFF) === '1'; } catch { return false; } };
+const setOff = (v) => { try { v ? localStorage.setItem(OFF, '1') : localStorage.removeItem(OFF); } catch { /* private mode */ } };
+
 export function status() {
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -34,7 +46,10 @@ export async function enable(key) {
     sub = null;
   }
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64url(key) });
-  return registerPusher(sub);
+  const r = await registerPusher(sub);
+  setOff(false);
+  if (lost) { lost = false; events.dispatchEvent(new Event('change')); }
+  return r;
 }
 
 export async function registerPusher(sub) {
@@ -49,16 +64,41 @@ export async function registerPusher(sub) {
 }
 
 // On every launch, as the spec asks: re-register the current subscription.
+// If notifications are allowed but the browser has no subscription, it was
+// lost: Safari drops one without a word (after pushes it counted as silent),
+// and the server then keeps a dead endpoint that Apple still accepts, so
+// nothing arrives until the app is opened. Subscribe again; where that needs
+// a tap (iPhone), report it so the app can ask for one.
 export async function refresh() {
-  if (!('serviceWorker' in navigator) || Notification.permission !== 'granted') return null;
+  lost = false;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || Notification.permission !== 'granted' || turnedOff()) return null;
   const reg = await navigator.serviceWorker.ready;
-  const sub = await reg.pushManager.getSubscription();
-  return sub ? registerPusher(sub) : null;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    try {
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64url(await vapidKey()) });
+    } catch {
+      lost = true;
+      events.dispatchEvent(new Event('change'));
+      return null;
+    }
+  }
+  return registerPusher(sub);
+}
+
+// Close the "No longer needed" notifications the service worker left in
+// place of withdrawn Asks (it must not close them itself: sw.js, closeAsk).
+export async function tidy() {
+  if (!('serviceWorker' in navigator)) return;
+  const reg = await navigator.serviceWorker.ready;
+  for (const n of await reg.getNotifications()) if (n.data && n.data.closed) n.close();
 }
 
 export async function disable() {
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();
+  setOff(true);
+  if (lost) { lost = false; events.dispatchEvent(new Event('change')); }
   if (!sub) return;
   try {
     const { data } = await call('GET', '/pushers');

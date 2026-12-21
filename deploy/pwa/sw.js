@@ -1,6 +1,6 @@
 // HILP service worker: the app shell offline, Web Push, notification taps.
 // A classic script (not a module) so every browser with Web Push runs it.
-const VERSION = 'hilp-pwa-17';
+const VERSION = 'hilp-pwa-18';
 const BASE = new URL('./', self.registration.scope).pathname; // "/app/"
 const SHELL = [
   '', 'index.html', 'app.css', 'manifest.webmanifest',
@@ -63,21 +63,18 @@ self.addEventListener('push', (e) => {
 });
 
 // The agent withdrew the Ask (it no longer needs an answer), or it expired:
-// take its notification off the lock screen and update the badge. Safari
-// wants a notification for every push, so one is shown under the Ask's tag,
-// silently, which replaces the old one, and is closed at once.
+// replace its notification and update the badge. The replacement stays on
+// screen: Safari counts a push whose notification is closed at once as a
+// silent push, and after about three it revokes the subscription without a
+// word, so notifications stop until the app is opened and they are turned
+// back on. The app closes these replacements the next time it opens.
 async function closeAsk(d, open) {
   const tag = d.ask || 'hilp';
-  try {
-    await self.registration.showNotification('Wavio', {
-      body: 'No longer needed', tag, silent: true, renotify: false,
-      icon: BASE + 'icons/icon-192.png', badge: BASE + 'icons/badge-96.png', data: { ask: d.ask || null, closed: true },
-    });
-  } catch { /* notifications unavailable */ }
-  try {
-    const shown = await self.registration.getNotifications({ tag });
-    shown.forEach((n) => n.close());
-  } catch { /* nothing to close */ }
+  await self.registration.showNotification(d.agent || 'Wavio', {
+    body: d.title ? 'No longer needed: ' + d.title : 'No longer needed. Nothing to do.',
+    tag, silent: true, renotify: false,
+    icon: BASE + 'icons/icon-192.png', badge: BASE + 'icons/badge-96.png', data: { ask: d.ask || null, closed: true },
+  });
   if (open !== null && self.navigator.setAppBadge) {
     await (open ? self.navigator.setAppBadge(open) : self.navigator.clearAppBadge()).catch(() => {});
   }
