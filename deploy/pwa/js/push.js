@@ -75,8 +75,9 @@ export async function refresh() {
   const reg = await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   if (!sub) {
+    const key = await vapidKey(); // offline: throws, and says nothing was lost
     try {
-      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64url(await vapidKey()) });
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64url(key) });
     } catch {
       lost = true;
       events.dispatchEvent(new Event('change'));
