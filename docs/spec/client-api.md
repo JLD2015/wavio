@@ -650,10 +650,16 @@ for. The service worker receives this JSON as `event.data.json()`:
 ```
 
 `event` is `ask` (new, or released after quiet hours), `reminder`, or `closed`: the Ask was
-withdrawn by its agent or expired, so take its notification away (close the notifications
-with its `tag`) and update the badge; a `closed` push carries no `agent`, `kind` or `title`.
-Because every push must show a notification, show one under the Ask's tag, silently, and close
-it at once. The server sends `closed` only for an Ask it had released to the apps. `agent` (the agent's
+withdrawn by its agent or expired, so replace its notification and update the badge: show
+one under the Ask's `tag`, silently, saying it is no longer needed, and **leave it showing**.
+A push whose notification is closed before the push event ends counts as silent, and after a
+few of those Safari revokes the subscription without telling the app, the server or the push
+service (which goes on accepting pushes for it). The app closes these replacements when it is
+next opened. A `closed` push carries `agent` and `title` under the same rules as an `ask`
+push. The server sends `closed` only for an Ask it had released to the apps. On every launch
+the app re-registers its subscription; when notifications are allowed but the browser has no
+subscription, it subscribes again, or (where that needs a user gesture, as on iOS) tells the
+person that notifications stopped and offers to turn them back on. `agent` (the agent's
 display name) and `kind` are present when `settings.lock_screen` is `title`; `title` (the
 Ask's, or its follow-up's) too, unless the Ask is **private**: it has a `sensitive` fact, an
 `action`, or requires assurance `A2`, whose titles tend to name amounts and accounts. Show

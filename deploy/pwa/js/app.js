@@ -51,6 +51,7 @@ async function start() {
   if (me.device.status !== 'verified') return setupScreen();
   sync.start();
   push.refresh().catch(() => {});
+  push.tidy().catch(() => {});
   route();
   setTimeout(() => whatsNew.check(), 800);
 }
@@ -58,6 +59,8 @@ async function start() {
 sync.events.addEventListener('signedout', () => { sync.stop(); signInScreen('You were signed out. Sign in again.'); });
 sync.events.addEventListener('unverified', () => { sync.stop(); start(); });
 sync.events.addEventListener('change', () => rerender());
+push.events.addEventListener('change', () => renderStatus());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me) push.tidy().catch(() => {}); });
 sync.events.addEventListener('outbox', () => rerender());
 sync.events.addEventListener('status', (e) => { online = e.detail.online; statusText = e.detail.error || ''; renderStatus(); });
 document.addEventListener('visibilitychange', () => {
@@ -183,6 +186,14 @@ async function renderStatus() {
   } else if (!online) {
     items.push(h('div', { class: 'banner warn' }, icon('offline'),
       h('div', null, h('strong', null, 'You’re offline'), h('span', null, 'Answers are kept and sent when the server is back.', statusText ? ' (' + statusText + ')' : ''))));
+  }
+  if (push.isLost()) {
+    const btn = h('button', { class: 'link' }, 'Turn on');
+    btn.addEventListener('click', () => busy(btn, push.vapidKey().then(push.enable)
+      .then(() => toast('Notifications are on again.'))
+      .catch((e) => toast(e.message, 'error'))));
+    items.push(h('div', { class: 'banner alert' }, icon('bell'),
+      h('div', null, h('strong', null, 'Notifications stopped on this device'), h('span', null, 'New Asks won’t alert you until you turn them back on.')), btn));
   }
   if (waiting) items.push(h('div', { class: 'banner' }, icon('send'), h('div', null, h('strong', null, `${waiting} ${plural(waiting, 'answer')} waiting to be sent`))));
   for (const f of box.filter((b) => b.state === 'failed')) {
@@ -661,7 +672,7 @@ function notificationsSection() {
   if (st.needsInstall) return h('section', { class: 'settings-group' }, installHint());
   let row;
   if (!st.supported) row = cell('Notifications', 'This browser can’t receive them');
-  else if (st.permission === 'granted') {
+  else if (st.permission === 'granted' && !push.isOff() && !push.isLost()) {
     row = cell('Notifications', 'On for this device', h('button', { class: 'link', onclick: (e) => busy(e.currentTarget, push.disable().then(() => { toast('Notifications are off for this device.'); rerender(); })) }, 'Turn off'));
   } else if (st.permission === 'denied') row = cell('Notifications', 'Blocked. Allow them for Wavio in your device’s settings.');
   else {
