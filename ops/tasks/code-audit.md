@@ -35,9 +35,9 @@ Wavio topic: `server/wavio`.
 
 - `ops/README.md`
 - `ops/docs/server.md` (the server Wavio runs on, its house rules, how Wavio is
-  installed there and how it is backed up), `ops/docs/server.md`,
+  installed there and how it is backed up),
   `ops/docs/gateway.md` (how you reach the server, and the rules for every command),
-  `ops/docs/asks.md`, `ops/docs/email.md`
+  `ops/docs/asks.md`
 - In `JLD2015/wavio`: `README.md`, `docs/deploy.md` (its section *On a host that already runs
   Caddy* is how the live server is set up), `docs/decisions.md`, `deploy/pwa/README.md`,
   `site/README.md`, and the specification in `docs/spec/`
@@ -102,29 +102,13 @@ The limits on what you change. Within them, use your judgement.
 
 ## Owner decisions for this task
 
-- **A weekly audit of the whole Wavio code base that fixes the bugs it finds** (owner,
-  2026-12-09: "I'd like us to create a scheduled task which runs once a week which audits the
-  entire code base end to end and fixes any bugs it finds."), set up like the other scheduled
-  tasks (owner, 2026-12-09: "It should probably work the same way as all of the other schedules
-  tasks we have."): a task file here, a dry run first, questions in Wavio.
-- **No reports** (owner, 2026-12-10: "Note that for the three scheduled tasks I don't want reports. They should be able to make changes and improvements to the apps on their own."): nothing is emailed to him and no report is written for him. He sees
-  what changed in the app's *What changed* popup, and is asked only the questions these
-  instructions name. The run notes (*Run notes*) are the tasks' own memory, never sent to him.
-- **Merges and deploys need no approval** (owner, 2026-12-08: "You are allowed to automatically
-  merge all PRs you don't need to wait for me." and "I'm ok with you automatically deploying to
-  the server as well. You don't need to ask."), within the Permissions above.
-- **Go live** (owner, 2026-12-09): live runs from 13 December 2026 (*Run mode*).
-- **Sundays at 01:43 SAST** (00:43 until 2026-12-11; owner, 2026-12-11, "Yes" to moving it later
-  so the Saturday 23:13 UI/UX run has time to merge first), while the owner sleeps and the
-  assistants are quietest; it still leaves 2 h 47 min before the 04:30 deploy cut-off: scheduled
-  task "Wavio -> Bug Fixes" (owner, 2026-12-09: "Name the scheduled task Wavio -> Bug Fixes"), `CRON_TZ=Africa/Johannesburg 43 1 * * 0`,
-  a scheduled task in the Claude project "Wavio" (owner, 2026-12-09: "I want them in this
-  project, we need to create a Wavio environment that all of these run in"). Each run starts a
-  new thread there and uses the project's environment, "Wavio" (full network, the
-  `MS_GRAPH_*` variables, the Wavio and website-gateway network secrets, and `JLD2015/wavio`
-  alone: everything a run needs is in this repository, owner 2026-12-11: "All of Wavio's
-  tasks need to live on Wavio, not on server assistant. It should be able to run independently
-  of the other repos"), which must stay the project's environment.
+- **A weekly audit of the whole Wavio code base that fixes the bugs it finds** (2026-12-09).
+- **No reports** (2026-12-10; `ops/README.md`): he sees what changed in the app's popup, and is
+  asked only the questions these instructions name. The run notes are the tasks' own memory.
+- **Merges and deploys need no approval** (2026-12-08), within the Permissions above.
+- **Sundays at 01:43 SAST** (2026-12-11, "Yes" to moving it from 00:43 so Saturday's 23:13 UI/UX
+  run can merge first), "Wavio -> Bug Fixes", `CRON_TZ=Africa/Johannesburg 43 1 * * 0`: it
+  leaves 2 h 47 min before the 04:30 deploy cut-off.
 
 ## Run mode
 
@@ -136,8 +120,7 @@ The limits on what you change. Within them, use your judgement.
   `mode: test` (`ops/docs/asks.md`, Dry runs).
 - **Live run:** everything, including the PR, the merge and the deploy.
 
-**Live from Sunday 13 December 2026** (owner, 2026-12-09, after the first dry run's report,
-`ops/notes/code-audit/2026-12-09.md`: "Go live from this Sunday"). A run started by hand is a dry run
+**Live since 13 December 2026** (owner, 2026-12-09). A run started by hand is a dry run
 unless its prompt says live.
 
 ## How a run goes
@@ -198,8 +181,7 @@ diff, and the merge once every check in Permissions passes on the final commit. 
 fails and you can't fix it within the run, drop that fix from the PR rather than merge a red
 build.
 
-**What's fixed** (owner, 2026-12-09: "Whenever this has run there should be a popup on the app
-the next time I open it telling me what was fixed, if anything"): when the PR holds at least
+**What's fixed** (owner, 2026-12-09): when the PR holds at least
 one fix, it also replaces `deploy/pwa/whats-new.json` with
 `{"id": "<YYYY-MM-DD>", "date": "<YYYY-MM-DD>", "title": "Fixed this week", "items": [...]}`,
 one item per fix (if the file on `main` holds items not live yet, from the app review or the UI and UX task, keep

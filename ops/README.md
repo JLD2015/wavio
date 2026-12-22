@@ -32,8 +32,8 @@ The task review keeps this table true when it moves, adds or removes a scheduled
 UI/UX merges on Saturday night, the code audit reviews and deploys everything merged on Sunday
 morning, the app review builds later on Sunday (deployed the Sunday after), and the task
 review judges them all on Sunday night. All four are scheduled tasks in the Claude project
-"Wavio", each run a new thread on the project's environment, "Wavio" (full network, the
-`MS_GRAPH_*` variables, the network secrets for `inbox.wavio.dev`,
+"Wavio", each run a new thread on the project's environment, which must stay "Wavio" (full
+network, the `MS_GRAPH_*` variables, the network secrets for `inbox.wavio.dev`,
 `ops-web.daltoncollective.com` and `database.daltoncollective.com` (Baserow token
 `wavio-tasks`, the task review's only), and this repository).
 

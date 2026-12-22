@@ -1,7 +1,8 @@
-# Email: formal reports to the owner
+# Email: the fallback alert to the owner
 
-Reports (a dry run's report, the monthly audit report, anything the owner asks to have
-emailed) go to `jdalton@daltoncollective.com`, sent by **Mira** (`mira@daltoncollective.com`,
+The only email a Wavio task sends is the short alert when Wavio itself can't be used
+(`ops/docs/asks.md`, *If Wavio can't be used*): no reports (`ops/README.md`). It goes to
+`jdalton@daltoncollective.com`, sent by **Mira** (`mira@daltoncollective.com`,
 "Mira | Dalton Collective") through **Microsoft Graph**. This is the same setup the accounting
 tasks use (`JLD2015/accounting-assistant`, `docs/mailbox.md` and `docs/microsoft-graph.md`,
 read 2026-11-09); the parts a Wavio task needs are copied here. Email nobody else.
@@ -10,9 +11,9 @@ read 2026-11-09); the parts a Wavio task needs are copied here. Email nobody els
 
 The Graph app "Mira automations": environment variables `MS_GRAPH_TENANT_ID`,
 `MS_GRAPH_CLIENT_ID` and `MS_GRAPH_CLIENT_SECRET` on the Claude environment the task runs in
-("Wavio"). Never print the secret. If the variables are missing, don't send: send a Wavio
-request (`ops/docs/asks.md`) asking the owner to add them to the "Wavio" environment
-(the same values as on the "Accounting" environment), and say where the report was saved.
+("Wavio"). Never print the secret. If the variables are missing, don't send: say so in the
+run notes, and once Wavio answers again send a Wavio request asking the owner to add them to the
+"Wavio" environment (the same values as on the "Accounting" environment).
 
 **Token:** `POST https://login.microsoftonline.com/$MS_GRAPH_TENANT_ID/oauth2/v2.0/token` with
 form fields `client_id`, `client_secret`, `grant_type=client_credentials` and
@@ -25,10 +26,7 @@ a token lasts about an hour.
 
 ```json
 {"message": {"subject": "...", "body": {"contentType": "HTML", "content": "..."},
-  "toRecipients": [{"emailAddress": {"address": "jdalton@daltoncollective.com"}}],
-  "attachments": [{"@odata.type": "#microsoft.graph.fileAttachment",
-    "name": "erpnext-audit-2026-12.md", "contentType": "text/markdown",
-    "contentBytes": "<base64>"}]},
+  "toRecipients": [{"emailAddress": {"address": "jdalton@daltoncollective.com"}}]},
  "saveToSentItems": true}
 ```
 
