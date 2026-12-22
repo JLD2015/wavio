@@ -22,20 +22,19 @@ async function device(name) {
   return { ctx, page, cdp };
 }
 
-async function signIn(page, devName) {
+async function signIn(page) {
   await page.goto(APP);
-  await page.click('button:has-text("Sign in")');
+  await page.click('button:has-text("Use password")');
   await page.waitForURL(/oauth\/authorize/);
   await page.fill('#a', 'sam@fernhill.example');
   await page.fill('#p', 'pw-test-123456');
-  await page.fill('#d', devName);
   await page.click('button.go');
   await page.waitForSelector('text=Protect your approvals');
 }
 
 // Device 1: first device, passkey → verified.
 const d1 = await device('phone');
-await signIn(d1.page, 'Test phone');
+await signIn(d1.page);
 await d1.page.screenshot({ path: shots + '02-setup.png' });
 await d1.page.click('button:has-text("Create a passkey"):not([disabled])');
 await d1.page.waitForSelector('nav.tabs');
@@ -236,7 +235,7 @@ s = await state(q2); log('back online:', s.state, JSON.stringify(s.responses?.[0
 
 // Device 2: a new passkey → pending → approved from device 1.
 const d2 = await device('laptop');
-await signIn(d2.page, 'Test laptop');
+await signIn(d2.page);
 await d2.page.click('button:has-text("Create a passkey"):not([disabled])');
 await d2.page.waitForSelector('text=Approve this device');
 const code = await d2.page.textContent('.code');

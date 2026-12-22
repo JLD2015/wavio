@@ -113,3 +113,14 @@ each. Each can be revisited while the protocol is a draft.
   itself, the agent side is untouched, and the PWA never registers a passkey from a verified
   device (it does so only while the device is `new`), so no shipped client changes
   (2026-12-20).
+- **A passkey signs you in by itself** (owner, 2026-12-22: "Clean up the wavio sign in process.
+  Should it not just have logged on with my passkey? I’m being asked for email addresses,
+  names etc."). The app's first button is "Sign in with passkey"; the address, the password and
+  the authenticator code are only for an account's first device or one without the passkey, and
+  no page asks for a device name. A passkey is something the person has plus Face ID, Touch ID
+  or the device code, and the same passkey already signs A2 approvals and verified new
+  devices, so it needs no second factor. Only `active` passkeys work, each challenge works
+  once, for 5 minutes, and only for the server's own app. Signing out now keeps the device's
+  passkey (before, it revoked it, which would have made signing in again with it impossible);
+  removing a device from another one still revokes it. Compatible: a new grant, endpoint and
+  optional parameter; the password flow and native apps are unchanged.

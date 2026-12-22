@@ -51,17 +51,23 @@ export async function register(opts, name) {
 // Sign a payload object. Synchronous up to navigator.credentials.get(), so
 // it can run straight from a tap.
 export function sign(payload, credentialIds = []) {
-  const bytes = canonical(payload);
-  const challenge = sha256(bytes);
-  return navigator.credentials.get({
-    publicKey: {
-      challenge,
-      rpId,
-      userVerification: 'required',
-      timeout: 120000,
-      allowCredentials: credentialIds.map((id) => ({ type: 'public-key', id: unb64url(id) })),
-    },
-  }).then((cred) => ({
+  return assertion({
+    challenge: sha256(canonical(payload)),
+    rpId,
+    userVerification: 'required',
+    timeout: 120000,
+    allowCredentials: credentialIds.map((id) => ({ type: 'public-key', id: unb64url(id) })),
+  });
+}
+
+// Sign in: the browser offers the passkeys it holds for this server, and the
+// one the person picks says who they are.
+export function signIn(opts, signal) {
+  return assertion({ ...opts, challenge: unb64url(opts.challenge) }, signal);
+}
+
+function assertion(publicKey, signal) {
+  return navigator.credentials.get({ publicKey, signal }).then((cred) => ({
     type: 'webauthn',
     credential_id: b64url(cred.rawId),
     client_data_json: b64url(cred.response.clientDataJSON),

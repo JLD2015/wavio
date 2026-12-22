@@ -1,6 +1,6 @@
 // HILP service worker: the app shell offline, Web Push, notification taps.
 // A classic script (not a module) so every browser with Web Push runs it.
-const VERSION = 'hilp-pwa-18';
+const VERSION = 'hilp-pwa-19';
 const BASE = new URL('./', self.registration.scope).pathname; // "/app/"
 const SHELL = [
   '', 'index.html', 'app.css', 'manifest.webmanifest',

@@ -1,11 +1,11 @@
 {
- "id": "2026-12-21",
- "date": "2026-12-21",
+ "id": "2026-12-22",
+ "date": "2026-12-22",
  "title": "What’s new",
  "items": [
   {
-   "title": "Notifications keep arriving",
-   "detail": "When an assistant took back a question, Wavio quietly cleared its notification, and iPhone can treat that as a hidden notification and, after a few, stop delivering Wavio’s notifications at all. Now the old notification is replaced with “No longer needed” instead, and if notifications ever stop, Wavio tells you and turns them back on with one tap."
+   "title": "Sign in with just your passkey",
+   "detail": "Signing in is now one tap and Face ID. Wavio no longer asks for your address, password or a name for the device, unless you have no passkey yet. Signing out also keeps your passkey, so you can use it to come back."
   }
  ]
 }

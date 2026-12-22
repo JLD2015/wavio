@@ -150,6 +150,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /oauth/authorize", s.handleAuthorize)
 	mux.HandleFunc("POST /oauth/authorize", s.handleAuthorizePost)
 	mux.HandleFunc("POST /oauth/token", s.handleToken)
+	mux.HandleFunc("POST /oauth/passkey/options", s.handlePasskeyOptions)
 	mux.HandleFunc("POST /oauth/revoke", s.handleRevoke)
 
 	// One-time setup links (hilpd setup-link): set a password from a phone.

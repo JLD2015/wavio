@@ -60,7 +60,8 @@ func (s *Server) handleASMetadata(w http.ResponseWriter, r *http.Request) {
 		"token_endpoint":                                 base + "/oauth/token",
 		"revocation_endpoint":                            base + "/oauth/revoke",
 		"response_types_supported":                       []string{"code"},
-		"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
+		"grant_types_supported":                          []string{"authorization_code", "refresh_token", grantPasskey},
+		"hilp_passkey_options_endpoint":                  base + "/oauth/passkey/options",
 		"code_challenge_methods_supported":               []string{"S256"},
 		"token_endpoint_auth_methods_supported":          []string{"none"},
 		"scopes_supported":                               []string{"hilp"},
@@ -288,7 +289,7 @@ func (s *Server) handleAuthorizePost(w http.ResponseWriter, r *http.Request) {
 	code := r.PostForm.Get("totp")
 	device := strings.TrimSpace(r.PostForm.Get("device_name"))
 	if device == "" {
-		device = md.ClientName
+		device = deviceGuess(r.UserAgent(), md.ClientName)
 	}
 	if len([]rune(device)) > 64 {
 		device = string([]rune(device)[:64])
@@ -352,8 +353,10 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 		s.tokenFromCode(w, r, f)
 	case "refresh_token":
 		s.tokenFromRefresh(w, r, f)
+	case grantPasskey:
+		s.tokenFromPasskey(w, r, f)
 	default:
-		tokenError(w, 400, "unsupported_grant_type", "authorization_code or refresh_token")
+		tokenError(w, 400, "unsupported_grant_type", "authorization_code, refresh_token or "+grantPasskey)
 	}
 }
 
@@ -370,12 +373,8 @@ func (s *Server) tokenFromCode(w http.ResponseWriter, r *http.Request, f url.Val
 		if _, err := t.ExecContext(t.ctx, `UPDATE auth_codes SET used = 1 WHERE hash = ?`, ids.Hash(f.Get("code"))); err != nil {
 			return err
 		}
-		dev := ids.Short("dev_")
-		if _, err := t.ExecContext(t.ctx, `INSERT INTO devices (id, principal, name, client_id, client_name, status, created_at, last_seen) VALUES (?,?,?,?,?,?,?,?)`,
-			dev, principal, device, clientID, clientName, "new", ts(t.now), ts(t.now)); err != nil {
-			return err
-		}
-		if err := t.principalEvent(principal, "devices", "server", map[string]any{"added": dev}); err != nil {
+		dev, err := t.addDevice(principal, device, clientID, clientName)
+		if err != nil {
 			return err
 		}
 		out, err = t.issueTokens(principal, dev, clientID)
@@ -393,6 +392,15 @@ func (s *Server) tokenFromCode(w http.ResponseWriter, r *http.Request, f url.Val
 }
 
 var errInvalidGrant = errors.New("invalid_grant")
+
+func (t *txn) addDevice(principal, name, clientID, clientName string) (string, error) {
+	dev := ids.Short("dev_")
+	if _, err := t.ExecContext(t.ctx, `INSERT INTO devices (id, principal, name, client_id, client_name, status, created_at, last_seen) VALUES (?,?,?,?,?,?,?,?)`,
+		dev, principal, name, clientID, clientName, "new", ts(t.now), ts(t.now)); err != nil {
+		return "", err
+	}
+	return dev, t.principalEvent(principal, "devices", "server", map[string]any{"added": dev})
+}
 
 func (t *txn) issueTokens(principal, device, clientID string) (map[string]any, error) {
 	at, rt := ids.Token("hat_"), ids.Token("hrt_")
@@ -523,7 +531,6 @@ var pageTmpl = template.Must(template.New("page").Parse(`<!DOCTYPE html>
 <label for="a">Address</label><input id="a" name="address" type="email" autocomplete="username" value="{{.Address}}" required>
 <label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required>
 <details{{if .Error}} open{{end}}><summary>I use an authenticator app</summary><label for="t">Authenticator code</label><input id="t" name="totp" inputmode="numeric" autocomplete="one-time-code"></details>
-<label for="d">Name for this device</label><input id="d" name="device_name" value="{{.Device}}" maxlength="64">
 <div class="row"><button class="no" name="action" value="deny" formnovalidate>Cancel</button><button class="go" name="action" value="allow">Sign in</button></div>
 </form>
 {{end}}
@@ -550,7 +557,7 @@ summary{font-size:15px;color:var(--accent);margin:16px 4px 0;cursor:pointer;list
 code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink3);word-break:break-all}
 `
 
-// deviceGuess names the device from its User-Agent, as a default the person can change.
+// deviceGuess names the device from its User-Agent, so nobody is asked for a name.
 func deviceGuess(ua, fallback string) string {
 	for _, d := range []struct{ key, name string }{{"iPhone", "iPhone"}, {"iPad", "iPad"}, {"Android", "Android phone"}, {"Macintosh", "Mac"}, {"Windows", "Windows PC"}, {"CrOS", "Chromebook"}, {"Linux", "Linux computer"}} {
 		if strings.Contains(ua, d.key) {
@@ -574,7 +581,7 @@ func (s *Server) renderLogin(w http.ResponseWriter, r *http.Request, p *authzPar
 		host = u.Host
 	}
 	pageTmpl.Execute(w, map[string]any{"App": md.ClientName, "ClientID": p.ClientID, "Hidden": hidden, "Address": addr, "Error": errMsg,
-		"Own": p.ClientID == s.pwaClientID(), "Host": host, "Device": deviceGuess(r.UserAgent(), md.ClientName)})
+		"Own": p.ClientID == s.pwaClientID(), "Host": host})
 }
 
 // formActionTarget lets the form's redirect reach the app (CSP form-action

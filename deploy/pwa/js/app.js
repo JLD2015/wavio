@@ -229,27 +229,66 @@ function celebrate(title, sub) {
 
 // ---- Sign in ----
 
+// One tap and Face ID: the passkey says who you are, so nothing is typed. The
+// password is for an account's first device, and for one without the passkey.
 function signInScreen(error) {
   me = null;
   current = null;
   page = null;
   const st = push.status();
-  const addr = h('input', { type: 'email', autocomplete: 'username', placeholder: 'you@example.com', inputmode: 'email', 'aria-label': 'Your address (optional)', enterkeyhint: 'go' });
-  // A setup link ends at /app/?address=…, so the address is already filled in.
+  // A setup link ends at /app/?address=…: a new account, with no passkey yet.
   const hint = new URLSearchParams(location.search).get('address');
-  if (hint && /^[^\s@]+@[^\s@]+$/.test(hint)) addr.value = hint;
-  const btn = h('button', { class: 'primary big', onclick: () => busy(btn, api.beginSignIn(addr.value.trim()).catch((e) => toast(e.message, 'error'))) }, 'Sign in');
-  addr.addEventListener('keydown', (e) => { if (e.key === 'Enter') btn.click(); });
+  const address = hint && /^[^\s@]+@[^\s@]+$/.test(hint) ? hint : '';
+  const usePasskey = passkey.supported();
+  const passkeyFirst = usePasskey && !address;
+  const message = h('div', { role: 'alert' }, error ? errorBox(error) : null);
+
+  const pw = h('button', { class: passkeyFirst ? 'link' : 'primary big' }, 'Use password');
+  pw.addEventListener('click', () => busy(pw, api.beginSignIn(address).catch((e) => toast(e.message, 'error'))));
+
+  const pk = usePasskey ? h('button', { class: passkeyFirst ? 'primary big' : 'big' }, icon('faceid'), 'Sign in with passkey') : null;
+  if (pk) {
+    // The challenge is fetched before the tap, so Safari shows the passkey
+    // sheet straight from it. It lasts 5 minutes; an older one is replaced.
+    let opts = null;
+    let asking = null;
+    const load = () => api.passkeyOptions().then((o) => { opts = { o, at: Date.now() }; return o; });
+    const signIn = async (tapped) => {
+      if (asking) asking.abort(); // only one passkey sheet can be open
+      const mine = asking = new AbortController();
+      try {
+        const o = opts && Date.now() - opts.at < 4 * 60e3 ? opts.o : await load();
+        opts = null; // a challenge works once
+        const signed = await passkey.signIn(o, mine.signal);
+        await api.passkeySignIn(signed);
+        await start();
+      } catch (e) {
+        if (asking !== mine) return;
+        if (pk.isConnected && e.name !== 'AbortError' && (tapped || e.name !== 'NotAllowedError')) {
+          message.replaceChildren(errorBox(e.name === 'NotAllowedError' ? 'No passkey was used. Try again, or use your password.' : e.message));
+        }
+        load().catch(() => {});
+      }
+    };
+    pk.addEventListener('click', () => { message.replaceChildren(); busy(pk, signIn(true)); });
+    // Signed in here before and not signed out by hand: ask at once, no tap.
+    const ready = load();
+    if (passkeyFirst) {
+      Promise.all([kv.get('identity'), ready]).then(([id]) => {
+        if (id && !asking && pk.isConnected && document.visibilityState === 'visible') return signIn(false);
+      }).catch(() => {});
+    } else ready.catch(() => {});
+  }
+
   mount(root, h('main', { class: 'splash welcome' },
     h('div', { class: 'welcome-top' },
       h('div', { class: 'app-icon', 'aria-hidden': 'true' }, mark('open')),
       h('h1', null, 'Your agents ask.', h('br'), 'You decide.'),
       h('p', { class: 'lead' }, 'Questions and approvals from your agents, answered in a tap.')),
     h('div', { class: 'welcome-bottom' },
-      error ? errorBox(error) : null,
+      message,
       st.needsInstall ? installHint() : null,
-      h('label', { class: 'field' }, h('span', null, 'Your address (optional)'), addr),
-      btn,
+      ...(passkeyFirst ? [pk, pw] : [pw, pk]),
       h('p', { class: 'fine' }, icon('lock'), h('span', null, 'You sign in on your own server, ', h('strong', null, location.host))))));
 }
 
@@ -304,13 +343,23 @@ async function setupScreen() {
   top.append(
     h('div', { class: 'hero-glyph' }, icon('faceid')),
     h('h1', null, 'Protect your approvals'),
-    h('p', { class: 'lead' }, 'Approvals that move money or can’t be undone are signed with a passkey on this device, using Face ID, Touch ID or your device code. Your server checks every signature.'));
+    h('p', { class: 'lead' }, 'A passkey signs approvals that move money or can’t be undone, using Face ID, Touch ID or your device code. It also signs you in, so you won’t need your password again.'));
   body.append(
     create,
     useExisting,
     h('p', { class: 'fine' }, h('span', null, 'Use your existing passkey if it syncs to this device through iCloud Keychain or Google Password Manager.')),
     signOutButton());
-  passkey.registrationOptions().then((o) => { opts = o; create.disabled = false; })
+  passkey.registrationOptions().then((o) => {
+    opts = o;
+    create.disabled = false;
+    // The account has a passkey already: using it is one tap, while a new one
+    // has to be approved from another device.
+    if ((o.excludeCredentials || []).length) {
+      create.classList.remove('primary');
+      useExisting.classList.add('primary');
+      body.insertBefore(useExisting, create);
+    }
+  })
     .catch((e) => body.prepend(errorBox('Couldn’t start passkey set-up: ' + e.message, () => setupScreen())));
 }
 

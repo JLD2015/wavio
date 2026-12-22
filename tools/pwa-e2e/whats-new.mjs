@@ -23,11 +23,10 @@ const sheetShown = async () => { await page.waitForTimeout(1500); return page.lo
 try {
   if (saved) rmSync(FILE);
   await page.goto(APP);
-  await page.click('button:has-text("Sign in")');
+  await page.click('button:has-text("Use password")');
   await page.waitForURL(/oauth\/authorize/);
   await page.fill('#a', 'sam@fernhill.example');
   await page.fill('#p', 'pw-test-123456');
-  await page.fill('#d', 'Whats-new phone');
   await page.click('button.go');
   await page.waitForSelector('text=Protect your approvals');
   await page.click('button:has-text("Create a passkey"):not([disabled])');

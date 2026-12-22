@@ -9,7 +9,7 @@ client metadata document, so that it always names this server's origin.
 | --- | --- |
 | `index.html`, `app.css`, `manifest.webmanifest`, `icons/` | The shell, installable to the Home Screen |
 | `sw.js` | Service worker: caches the shell for offline use, shows Web Push notifications, opens the Ask on a tap |
-| `js/api.js` | Discovery, sign-in (OAuth 2.1 + PKCE), rotating refresh tokens serialized with a Web Lock |
+| `js/api.js` | Discovery, sign-in (a passkey alone, or OAuth 2.1 + PKCE with the password), rotating refresh tokens serialized with a Web Lock |
 | `js/sync.js` | Sync with long-polling while open, the badge, the answer outbox |
 | `js/passkey.js` | Passkey registration, self-verification, and A2 signatures over the canonical response payload |
 | `js/push.js` | Web Push subscription and pusher registration |
@@ -53,7 +53,8 @@ the drawing itself. `icons/favicon.svg` is the mark alone and follows light and 
 
 ## Using it
 
-1. Open `https://<HILP_HOST>/app/` and sign in on the server's own page.
+1. Open `https://<HILP_HOST>/app/`. If you have a passkey here, *Sign in with passkey* is all
+   there is to it. For a new account, choose *Use password* and sign in on the server's own page.
 2. **On iPhone or iPad:** Share, then *Add to Home Screen*, and open HILP from the icon.
    Notifications need this (iOS 16.4 or later); in Safari's tab they are not offered.
 3. Create a passkey (Face ID or Touch ID). Your first device is trusted at once. On a later
@@ -105,5 +106,5 @@ The end-to-end test signs in twice with virtual passkeys, has an agent ask a que
 A2 approval, an alert, a TEST amount, a form and a request, answers each (the approval with a
 passkey signature the server verifies), answers offline and checks the outbox delivers once,
 and approves a second device from the first. `tools/pwa-e2e/withdraw.mjs` (on a fresh database, with `CHANNEL=chromium` for notifications) checks that a withdrawn Ask leaves the inbox and that the `closed` push replaces its notification with one that stays showing (Safari revokes a subscription after pushes that end with none) until the app opens. `tools/pwa-e2e/lost-push.mjs` (on a fresh database, `CHANNEL=chromium`) checks that a lost push subscription is noticed on launch and turned back on with one tap. `tools/pwa-e2e/history.mjs` (on a fresh database) checks that an Ask you
-answered shows in History at once, before its agent resolves it. `tools/pwa-e2e/approval-params.mjs` checks that an approval shows its parameters exactly as signed (nesting, dots, case, empty objects, bidi overrides). `tools/pwa-e2e/money.mjs` checks that an amount keeps every decimal the agent gave. Web Push delivery itself needs a real browser
+answered shows in History at once, before its agent resolves it. `tools/pwa-e2e/approval-params.mjs` checks that an approval shows its parameters exactly as signed (nesting, dots, case, empty objects, bidi overrides). `tools/pwa-e2e/passkey-signin.mjs` (on a fresh database) checks that a passkey alone signs in: after signing out, without a tap when the session ended by itself, and with a clear message when the passkey was revoked. `tools/pwa-e2e/money.mjs` checks that an amount keeps every decimal the agent gave. Web Push delivery itself needs a real browser
 and push service, and has not been tested on a phone yet.
