@@ -97,9 +97,8 @@ longer than 512 characters.
    ```
 
    The server shows its own sign-in page: the app's name and client id, the address, the
-   password, an authenticator code if the person set one up, and a name for this device
-   (defaulting to the app's name; send the device's own name, such as "Jon's iPhone", by
-   letting the person edit it).
+   password, and an authenticator code if the person set one up. The device is named after
+   its kind ("iPhone", "Mac"), else after the app; `PATCH /client/v1/devices/{id}` renames it.
 3. The browser is sent to the redirect URI with `code`, `state` and `iss`. Check that
    `state` is yours and that `iss` equals the authorization server (RFC 9207). On
    `error=access_denied` the person cancelled.
@@ -124,6 +123,33 @@ Each sign-in creates a **device**. Keep `device_id`; it names this installation 
 The PWA keeps the verifier and state in `sessionStorage` across the redirect, and the
 tokens in IndexedDB (same origin only; the service worker reads them there to fetch).
 *Native:* the Keychain or the Android Keystore-backed encrypted storage.
+
+### Sign in with a passkey (the PWA)
+
+An account whose passkey is already active needs no address or password: the passkey says who
+the person is, and its user verification that they are there. Passkeys are bound to the
+server's origin, so only the server's own app can do this; every other app uses the flow
+above. A server that offers it names `hilp_passkey_options_endpoint` in its authorization
+server metadata.
+
+1. `POST <hilp_passkey_options_endpoint>` (no body, no token) →
+   `{"publicKey": {"challenge", "rpId", "allowCredentials": [], "userVerification": "required", "timeout"}}`.
+   The challenge lasts 5 minutes and signs in once.
+2. `navigator.credentials.get({publicKey})`, with the challenge decoded to bytes. Fetch the
+   options before the tap: Safari wants the call to start from the tap itself.
+3. Exchange the assertion for tokens:
+
+   ```
+   POST <token_endpoint>
+   grant_type=urn:hilp:params:oauth:grant-type:passkey&client_id=<the PWA's client id>
+     &assertion=<JSON: {"type", "credential_id", "client_data_json", "authenticator_data", "signature"}>
+     &device_id=<this installation's earlier device, optional>
+   ```
+
+   The answer is the one above. The device is `verified` at once. With the `device_id` of a
+   device of the same person and app that isn't revoked, the app carries on as that device
+   (its earlier tokens end); otherwise a new device is created. `invalid_grant` means the
+   passkey isn't active here (or the challenge is old or used): offer the password.
 
 ### Tokens
 
@@ -571,7 +597,9 @@ verification), `verified` or `revoked`. `PATCH /client/v1/devices/{id}` with `{"
 renames. `DELETE /client/v1/devices/{id}` revokes: any device may revoke itself; a verified
 device may revoke any other (a lost phone). A revoked device's tokens and pushers are
 deleted, and its key and the passkeys registered from it can no longer sign (even where a
-passkey has synced to another device: that device registers its own).
+passkey has synced to another device: that device registers its own). A device signing itself
+out adds `?keep_passkeys=true`, which leaves its active passkeys working, so the person can
+sign in again with one; it is ignored when revoking another device.
 
 **Passkeys.** `GET /client/v1/passkeys` →
 `{"passkeys": [{"credential_id", "device", "name", "key_id", "status", "created", "activated", "revoked"}]}`

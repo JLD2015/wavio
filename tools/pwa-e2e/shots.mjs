@@ -36,11 +36,10 @@ async function device({ phone }) {
 }
 
 async function signIn(page, name) {
-  await page.click('button:has-text("Sign in")');
+  await page.click('button:has-text("Use password")');
   await page.waitForURL(/oauth\/authorize/);
   await page.fill('#a', 'sam@fernhill.example');
   await page.fill('#p', 'pw-test-123456');
-  await page.fill('#d', name);
   if (name.includes('iPhone')) await shot('server-sign-in');
   await page.click('button.go');
   await page.waitForSelector('text=Protect your approvals');
@@ -61,7 +60,7 @@ const open = async (a) => { await page.click(`a[data-ask="${a.id}"]`); await pag
 const hours = (h) => new Date(Date.now() + h * 3600e3).toISOString();
 
 await page.goto(APP);
-await page.waitForSelector('button:has-text("Sign in")');
+await page.waitForSelector('button:has-text("Use password")');
 await shot('sign-in');
 await signIn(page, 'Sam’s iPhone');
 await page.waitForSelector('button:has-text("Create a passkey"):not([disabled])');

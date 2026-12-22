@@ -358,7 +358,11 @@ func (s *Server) clientRevokeDevice(w http.ResponseWriter, r *http.Request, c *c
 		}
 		t.ExecContext(t.ctx, `DELETE FROM tokens WHERE device = ?`, target)
 		t.ExecContext(t.ctx, `DELETE FROM pushers WHERE device = ?`, target)
-		t.ExecContext(t.ctx, `UPDATE passkeys SET status = 'revoked', revoked_at = ? WHERE device = ? AND status != 'revoked'`, ts(t.now), target)
+		// Signing out keeps the passkey, which is what signs the person in
+		// again; removing a device (a lost phone) revokes it. A pending passkey
+		// was never vouched for, so it goes either way.
+		keep := target == c.Device && r.URL.Query().Get("keep_passkeys") == "true"
+		t.ExecContext(t.ctx, `UPDATE passkeys SET status = 'revoked', revoked_at = ? WHERE device = ? AND status != 'revoked' AND (status = 'pending' OR NOT ?)`, ts(t.now), target, keep)
 		return t.principalEvent(c.Principal, "devices", c.Device, map[string]any{"revoked": target})
 	})
 	if s.txError(w, err) {

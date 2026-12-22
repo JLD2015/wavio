@@ -234,8 +234,8 @@ a.go{display:flex;align-items:center;justify-content:center;text-decoration:none
 <p>{{if .Reset}}The new password for <strong>{{.Address}}</strong> is saved.{{else}}Your inbox on <strong>{{.Host}}</strong> is ready for <strong>{{.Address}}</strong>.{{end}}</p>
 <ol class="steps">
 <li><span>On iPhone or iPad, open Wavio below, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>, and open it from there. Notifications need it.</span></li>
-<li><span>Tap <strong>Sign in</strong> and use the password you just chose.</span></li>
-<li><span>Turn on <strong>Face ID</strong> (a passkey) when Wavio offers it, for approvals.</span></li>
+<li><span>Tap <strong>Use password</strong> and enter the one you just chose. You need it only this once.</span></li>
+<li><span>Create a <strong>passkey</strong> when Wavio offers it. Face ID then signs you in and signs your approvals.</span></li>
 </ol>
 <a class="go" href="{{.AppURL}}">Open Wavio</a>
 {{else if .Token}}

@@ -221,13 +221,20 @@ func (t *txn) verifyPasskey(principal string, as webauthn.Assertion, payload []b
 	if err != nil || pk.Principal != principal || pk.Status != "active" {
 		return nil, &model.Problem{Status: 422, Code: "bad_signature", Detail: "not an active passkey of this principal"}
 	}
+	return t.verifyPasskeyChallenge(pk, as, webauthn.Challenge(payload))
+}
+
+// verifyPasskeyChallenge checks an assertion by pk over challenge, and
+// advances its counter. The caller has checked whose passkey it is and that
+// it is active.
+func (t *txn) verifyPasskeyChallenge(pk *passkeyRow, as webauthn.Assertion, challenge string) (*passkeyRow, *model.Problem) {
 	var j crypto.JWK
 	json.Unmarshal([]byte(pk.JWK), &j)
 	pub, err := crypto.ParseJWK(j)
 	if err != nil {
 		return nil, &model.Problem{Status: 500, Code: "internal", Detail: "stored passkey unreadable"}
 	}
-	n, err := t.s.rp().VerifyAssertion(as, pub, webauthn.Challenge(payload), pk.SignCount)
+	n, err := t.s.rp().VerifyAssertion(as, pub, challenge, pk.SignCount)
 	if err != nil {
 		return nil, &model.Problem{Status: 422, Code: "bad_signature", Detail: err.Error()}
 	}

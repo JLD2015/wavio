@@ -22,7 +22,8 @@ export class SignedOut extends Error {}
 
 export async function discover() {
   const cached = await kv.get('config');
-  if (cached && cached.fetched > Date.now() - 6 * 3600e3) return cached;
+  // One cached by an older version of the app doesn't say how passkeys sign in.
+  if (cached && 'passkey_options_endpoint' in cached && cached.fetched > Date.now() - 6 * 3600e3) return cached;
   // The PWA is served by the server it talks to, so discovery starts at its
   // own origin; a delegating document is still followed, as the spec says.
   let doc = await getJSON(ORIGIN + '/.well-known/hilp');
@@ -39,6 +40,7 @@ export async function discover() {
     authorization_endpoint: as.authorization_endpoint,
     token_endpoint: as.token_endpoint,
     revocation_endpoint: as.revocation_endpoint,
+    passkey_options_endpoint: as.hilp_passkey_options_endpoint || null,
     issuer: as.issuer,
     fetched: Date.now(),
   };
@@ -89,6 +91,33 @@ export async function finishSignIn(params) {
     redirect_uri: REDIRECT_URI,
     client_id: CLIENT_ID,
     code_verifier: pkce.verifier,
+  });
+  await kv.set('identity', { device_id: tok.device_id, principal: tok.principal });
+  return tok;
+}
+
+// Sign in with a passkey alone: no address, no password, no redirect. The
+// options are fetched before the tap (see passkey.js), so this is only the
+// exchange of the signed challenge for tokens. A session that ended keeps its
+// identity here, so the server can carry on with the same device.
+const PASSKEY_GRANT = 'urn:hilp:params:oauth:grant-type:passkey';
+
+export async function passkeyOptions() {
+  const cfg = await discover();
+  if (!cfg.passkey_options_endpoint) throw new ApiError(0, 'no_passkey_sign_in', 'This server can’t sign you in with a passkey. Use your password.');
+  const r = await fetch(cfg.passkey_options_endpoint, { method: 'POST', cache: 'no-store' });
+  if (!r.ok) throw new ApiError(r.status, 'options', 'The server refused the sign-in.');
+  return (await r.json()).publicKey;
+}
+
+export async function passkeySignIn(assertion) {
+  const cfg = await discover();
+  const id = await kv.get('identity');
+  const tok = await tokenRequest(cfg, {
+    grant_type: PASSKEY_GRANT,
+    client_id: CLIENT_ID,
+    assertion: JSON.stringify(assertion),
+    ...(id ? { device_id: id.device_id } : {}),
   });
   await kv.set('identity', { device_id: tok.device_id, principal: tok.principal });
   return tok;
@@ -172,8 +201,9 @@ export async function call(method, path, body, { signal } = {}) {
 
 export const get = (p, o) => call('GET', p, undefined, o).then((r) => r.data);
 
+// Signing out keeps this device's passkey: it is how the person signs in again.
 export async function signOut() {
   const id = await kv.get('identity');
-  try { if (id) await call('DELETE', '/devices/' + encodeURIComponent(id.device_id)); } catch { /* signed out locally anyway */ }
+  try { if (id) await call('DELETE', '/devices/' + encodeURIComponent(id.device_id) + '?keep_passkeys=true'); } catch { /* signed out locally anyway */ }
   await wipe();
 }
