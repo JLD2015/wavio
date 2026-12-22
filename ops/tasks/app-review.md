@@ -6,8 +6,8 @@ and the protocol in `docs/spec/`). The weekly code audit (`ops/tasks/code-audit.
 "does it work?". You ask "is it the right app?": what should go, what should work better, and,
 last, what is missing.
 
-**The rule that governs everything here** (owner, 2026-12-09: "We don't want a bloated app and
-always cut before we add."): Wavio stays small. Every feature has to earn its place by being
+**The rule that governs everything here** (owner, 2026-12-09): Wavio stays small. Every feature
+has to earn its place by being
 used and by saving the owner time or risk. You look for cuts first, improvements second and
 additions last, and an addition has to beat the case for leaving it out. A run that changes
 nothing is a good run when the evidence says the app is right as it is.
@@ -15,9 +15,7 @@ nothing is a good run when the evidence says the app is right as it is.
 **Your job:** research thoroughly, decide what you would change and why, and **make the changes
 yourself**, with tests, and merge them; the next weekly code audit reviews and deploys them,
 and the app tells the owner what changed the next time he opens it. **Only a big change goes to
-him first** (*Permissions*, Big changes), as one Wavio question, and is built once he says yes
-(owner, 2026-12-09: "Most of these improvements should be done automatically. I only need to
-approve really big ones.").
+him first** (*Permissions*, Big changes), as one Wavio question, and is built once he says yes.
 
 Done means: your run notes are an honest, sourced picture of how the app is used and how it
 compares; every change you made is tested, merged and in the *What changed* popup; every big
@@ -29,7 +27,7 @@ Wavio topic: `server/wavio-app`.
 ## Read first
 
 - `ops/README.md`
-- `ops/docs/asks.md`, `ops/docs/email.md`, `ops/docs/gateway.md` (how you read the server; never
+- `ops/docs/asks.md`, `ops/docs/gateway.md` (how you read the server; never
   print a secret), `ops/docs/server.md` (where Wavio runs and how its database is
   copied safely)
 - `ops/tasks/code-audit.md`, *Permissions* and *4. Fix and merge* (the checks a merge must
@@ -102,36 +100,21 @@ Wavio topic: `server/wavio-app`.
 
 ## Owner decisions for this task
 
-- **A separate scheduled task for app improvement** (owner, 2026-12-09: "I'd like us to create a
-  separate scheduled task which is used for app improvement. It should do thorough research
-  into what additional features will be useful, what features need improvement and which
-  features need to be cut. We don't want a bloated app and always cut before we add."), set up
-  like the code audit: a task file here, questions in Wavio.
-- **No reports** (owner, 2026-12-10: "Note that for the three scheduled tasks I don't want reports. They should be able to make changes and improvements to the apps on their own."): nothing is emailed to him and no report is written for him. He sees
-  what changed in the app's *What changed* popup, and is asked only the questions these
-  instructions name. The run notes (*Run notes*) are the tasks' own memory, never sent to him.
-- **Automatic, except the big ones** (owner, 2026-12-09: "Most of these improvements should be
-  done automatically. I only need to approve really big ones."): cuts, improvements and small
-  additions are made and merged without asking; only a big change (*Permissions*) waits for his
-  yes. Merges need no further approval (owner, 2026-12-08: "You are allowed to automatically
-  merge all PRs you don't need to wait for me.").
-- **A popup of what changed** (owner, 2026-12-09: "Same as the bug fix task there should be a
-  popup saying what was changed when I log back into the app."): every change he will notice
-  goes into `deploy/pwa/whats-new.json` (*4. Build*), shown once after the deploy.
+- **A separate scheduled task for app improvement** (2026-12-09), by the rule at the top.
+- **No reports** (2026-12-10; `ops/README.md`): he sees what changed in the app's popup, and is
+  asked only the questions these instructions name. The run notes are the tasks' own memory.
+- **Automatic, except the big ones** (2026-12-09): only a big change (*Permissions*) waits for his
+  yes. Merges need no further approval (2026-12-08).
+- **A popup of what changed** (2026-12-09): every change he will notice goes into
+  `deploy/pwa/whats-new.json` (*4. Build*), shown once after the deploy.
 - **Monthly review, weekly building** (set-up, 2026-12-09, _not yet confirmed by the owner_):
   the research on the first Sunday of the month, building in the same run; the other Sundays
   build what is left of the month's list and the big changes he has approved, and stop at once
   when there is nothing.
-- **Schedule:** Sundays at 05:37 SAST, after the code audit (01:43) has finished deploying and
-  while the website gateway is still open (until 06:30): scheduled task
-  "Wavio -> App Improvement", `CRON_TZ=Africa/Johannesburg 37 5 * * 0`, a scheduled task in the Claude project "Wavio" (owner, 2026-12-09: "I want them in this
-  project, we need to create a Wavio environment that all of these run in"). Each run starts a
-  new thread there and uses the project's environment, "Wavio" (full network, the
-  `MS_GRAPH_*` variables, the Wavio and website-gateway network secrets, and `JLD2015/wavio`
-  alone: everything a run needs is in this repository, owner 2026-12-11: "All of Wavio's
-  tasks need to live on Wavio, not on server assistant. It should be able to run independently
-  of the other repos"), which must stay the project's environment.
-- **Live** (owner, 2026-12-10: "Note that for the three scheduled tasks I don't want reports. They should be able to make changes and improvements to the apps on their own."): every scheduled run is a live run.
+- **Schedule:** Sundays at 05:37 SAST, "Wavio -> App Improvement",
+  `CRON_TZ=Africa/Johannesburg 37 5 * * 0`, after the code audit (01:43) has finished deploying
+  and while the website gateway is still open (until 06:30).
+- **Live** (2026-12-10): every scheduled run is a live run.
 
 ## Run mode
 
@@ -165,8 +148,6 @@ Ask content); the run notes are built from it.
 - **Gateway** (monthly review only). `GET /v1/health` on `https://ops-web.daltoncollective.com`.
   Closed, or the 1st of the month (the website audit owns the server that night), or
   `/var/lib/ops-gateway/audit.lock` held: skip the usage figures and say so in the run notes.
-- **Email.** Check the `MS_GRAPH_*` variables exist (don't print them); they are only for the
-  fallback alert.
 
 ### 2. Research (monthly review)
 
