@@ -8,9 +8,7 @@ passkeys on. The code audit (`ops/tasks/code-audit.md`) asks "does it work?", th
 (`ops/tasks/app-review.md`) asks "is it the right app?". You ask **"is it a pleasure
 to use, and does it feel like a native app?"**
 
-**The rules that govern everything here** (owner, 2026-12-09: "I want us to create a scheduled
-task which does UI/UX improvements. Similar to the last task they need to add genuine value
-and make the app beautiful. It should always feel like a native app."):
+**The rules that govern everything here** (owner, 2026-12-09):
 
 - **Genuine value, never churn.** Every change fixes something he would notice: a tap that
   feels slow, a layout that jumps, text that is hard to read, a control that is hard to hit, a
@@ -25,8 +23,8 @@ and make the app beautiful. It should always feel like a native app."):
   pushes that move like UIKit, no web tells (no tap flash, text selection, rubber-band
   surprises, layout shift, scrollbars, hover-only states, jank). Where web and native differ,
   native wins.
-- **No bloat.** The app stays small (owner, 2026-12-09: "We don't want a bloated app and always
-  cut before we add."). A UI change leaves the code no bigger, or barely bigger, for what it
+- **No bloat.** The app stays small (owner, 2026-12-09). A UI change leaves the code no bigger, or
+  barely bigger, for what it
   gives; removing and simplifying count as improvements. No new features (that is the app
   review's job, with his yes), no framework, no build step, no third-party code: the PWA stays
   plain HTML, CSS and ES modules (`deploy/pwa/README.md`).
@@ -46,7 +44,7 @@ Wavio topic: `server/wavio-ui`.
 ## Read first
 
 - `ops/README.md`
-- `ops/docs/asks.md`, `ops/docs/email.md`
+- `ops/docs/asks.md`
 - `ops/tasks/code-audit.md`, *Permissions* and *4. Fix and merge* (the checks a merge must
   pass, and *What's fixed*, which you share), and `ops/tasks/app-review.md`, *Permissions*
   (what is the app review's, not yours)
@@ -115,33 +113,16 @@ Wavio topic: `server/wavio-ui`.
 
 ## Owner decisions for this task
 
-- **A weekly UI and UX task** (owner, 2026-12-09: "I want us to create a scheduled task which
-  does UI/UX improvements. Similar to the last task they need to add genuine value and make
-  the app beautiful. It should always feel like a native app."), set up like the code audit
-  and the app review: a task file here, questions in Wavio.
-- **No reports** (owner, 2026-12-10: "Note that for the three scheduled tasks I don't want reports. They should be able to make changes and improvements to the apps on their own."): nothing is emailed to him and no report is written for him. He sees
-  what changed in the app's *What changed* popup, and is asked only the questions these
-  instructions name. The run notes (*Run notes*) are the tasks' own memory, never sent to him.
-- **Changes go in on the task's judgement; only big ones wait for him** (owner, 2026-12-09,
-  for this family of tasks), and merges need no approval (owner, 2026-12-08: "You are allowed
-  to automatically merge all PRs you don't need to wait for me.").
-- **He sees what changed in the app** (owner, 2026-12-09, for the code audit: "there should be
-  a popup on the app the next time I open it telling me what was fixed"): the same
-  `whats-new.json` popup, after the code audit deploys the run's changes.
+- **A weekly UI and UX task** (2026-12-09), by the rules at the top.
+- **No reports** (2026-12-10; `ops/README.md`): he sees what changed in the app's popup, and is
+  asked only the questions these instructions name. The run notes are the tasks' own memory.
+- **Changes go in on the task's judgement; only big ones wait for him** (2026-12-09), and merges
+  need no approval (2026-12-08).
 - **Schedule** (set-up, 2026-12-09, _not yet confirmed by the owner_): **Saturdays at 23:13
-  SAST**, so its merged changes are on `main` when the code audit starts at 01:43 on Sunday,
-  which reviews them with the rest of the week's changes and deploys them that night (the only
-  task that deploys Wavio). A run not merged by then waits for the next Sunday's deploy. The
-  app review builds later on Sunday (05:37) and its work is deployed the Sunday after, so the
-  three never merge at the same time. Scheduled task "Wavio -> UI/UX",
-  `CRON_TZ=Africa/Johannesburg 13 23 * * 6`, like the other two, a scheduled task in the Claude project "Wavio" (owner, 2026-12-09: "I want them in this
-  project, we need to create a Wavio environment that all of these run in"). Each run starts a
-  new thread there and uses the project's environment, "Wavio" (full network, the
-  `MS_GRAPH_*` variables, the Wavio and website-gateway network secrets, and `JLD2015/wavio`
-  alone: everything a run needs is in this repository, owner 2026-12-11: "All of Wavio's
-  tasks need to live on Wavio, not on server assistant. It should be able to run independently
-  of the other repos"), which must stay the project's environment.
-- **Live** (owner, 2026-12-10: "Note that for the three scheduled tasks I don't want reports. They should be able to make changes and improvements to the apps on their own."): every scheduled run is a live run.
+  SAST**, "Wavio -> UI/UX", `CRON_TZ=Africa/Johannesburg 13 23 * * 6`, so its changes are on
+  `main` when the code audit, the only task that deploys Wavio, starts at 01:43 on Sunday. A run
+  not merged by then waits for the next Sunday's deploy.
+- **Live** (2026-12-10): every scheduled run is a live run.
 
 ## Run mode
 
@@ -168,8 +149,6 @@ secrets); the run notes are built from it.
   changed it, if that is clear; otherwise ask once more. Resolve each Ask you acted on.
 - **Collisions.** An open PR in `JLD2015/wavio` from the code audit or the app review that
   touches `deploy/pwa/`: leave the files it changes alone this run.
-- **Email.** Check the `MS_GRAPH_*` variables exist (don't print them); they are only for the
-  fallback alert.
 
 ### 2. Look at the app as he sees it
 
