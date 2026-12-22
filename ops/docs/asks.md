@@ -15,9 +15,8 @@ he has to answer, do or know something. No run notes, summaries or status messag
   | UI and UX (`ops/tasks/ui-ux.md`) | `server/wavio-ui` |
   | Task review (`ops/tasks/task-review.md`) | `server/wavio-review` |
 
-  The topics keep their `server/` prefix from when the tasks lived in `JLD2015/server-assistant`
-  (until 2026-12-11), so old Asks stay grouped with new ones. The other `server/*` topics belong
-  to the server audits: never act on them. A new task gets `server/wavio-<name>`.
+  The other `server/*` topics belong to the server audits: never act on them. A new task gets
+  `server/wavio-<name>`.
 - **Examples.** A question: title "Make the inbox sections collapse like Mail's mailboxes?",
   options `yes` / `no` / `change`, recommendation `yes` with its reason. An alert: "Wavio code
   audit stopped: the gateway answered 401", with what he can do in `detail`.
@@ -27,46 +26,25 @@ he has to answer, do or know something. No run notes, summaries or status messag
 ## How a run uses Wavio
 
 Wavio (`https://inbox.wavio.dev`, the owner's own server) is the only way a task reaches the
-owner with something he must answer, do or know at once: questions, approvals, requests
-and alerts (owner, 2026-12-08: "I want to stop using Slack"). It replaced Slack on
-2026-12-08; nothing is posted to Slack any more. There are no reports, by email or otherwise
-(owner, 2026-12-10, `ops/README.md`, *Owner decisions for all tasks*); email is only the
-fallback alert when Wavio can't be used.
+owner, with something he must answer, do or know at once. Email is only the fallback alert when
+Wavio can't be used.
 
 Every call goes through `ops/tools/wavio.py` (JSON in, JSON out). The agent's token is a
 network secret of this repository's cloud environment for `inbox.wavio.dev`: the egress
 proxy adds it, so a run never sees, prints or sends it.
 
-### Words from older instructions
-
-Some instructions still use the words of the chat channels they used before Wavio. Read them this way: to **post** a question,
-request or alert is to send an Ask of that kind; a `📥` request is `kind: request` and a `⚠️`
-alert is `kind: alert`; the **thread** of a question is its Ask (an answer "in the thread" is a
-response, a reply "in the thread" is a `follow-up` or the `resolve` text); **`✅ Done`**, a
-**✅** or **ticking** a message is `resolve`; a **tag** is a topic; a **re-post** is not done
-(the server reminds him; `update` the Ask if its facts changed); **`[DRY RUN]`** on a message
-is `mode: test`; and "**the owner's reply**" is his response in Wavio.
-
-**A message written out in a task file** as `<@U0C77F16B50> [<Tag>] <mark> <text>` is an Ask on
-that task's topic: the mark gives the kind (`⚠️` alert, `📥` request, `🏢` or another
-notification mark a notice, no mark a question; `‼️` is `urgency: critical`, `🔁` is not
-sent), the first sentence is the `title`, each further line or bullet a `fact` (its source
-named), and a `Reply: a / b / c` line the `answer` options (`"…"`, `<…>` or "Mira may say: …"
-in an option means `"text": "required"`). Drop the mention and the tag.
-
-**Reading Mira's messages** of the last N days (to see what was already asked, notified or
-alerted) is `python3 ops/tools/wavio.py open --topic <topic> --all --days N`, which lists closed
-Asks too; a `[DRY RUN]` message is one with `mode: test`, a live one `mode: live`.
-
 ### Every run, in this order
+
+To see what was already asked, closed Asks included: `python3 ops/tools/wavio.py open --topic
+<topic> --all --days N`.
 
 1. **Who am I.** `python3 ops/tools/wavio.py me` must answer this repository's agent (above). Any
    other identity, or an error: *If Wavio can't be used*, below.
 2. **Read the answers.** `python3 ops/tools/wavio.py open --topic <this task's topic>` lists every
    Ask of this task that is not closed, with its state and responses. For each:
    - `answered` (outcome `answered`): act on the answer **once**, within Permissions, then
-     `resolve` it with what was done. Record the response id with what you did (Activity, the
-     run notes or the report, as your task file says), so a retried run never acts twice.
+     `resolve` it with what was done. Record the response id with what you did in the run notes,
+     so a retried run never acts twice.
    - **his note** (`value.text`, on any answer, a decline or a put-off; owner, 2026-12-09:
      "sometimes answers are nuanced"): read it with the answer, every time. Where it limits,
      qualifies or adds a condition to the answer ("approve, but only after Friday"), do what
@@ -94,7 +72,7 @@ Asks too; a `[DRY RUN]` message is one with `mode: test`, a live one `mode: live
    - `expired` Asks don't appear: if the thing is still needed, ask afresh.
    - A test Ask (`mode: test`) is never acted on by a live run, and nothing a test answer
      says is applied anywhere.
-3. **Close the loop.** Every Ask you acted on gets `resolve` (the old `✅ Done:` reply). An
+3. **Close the loop.** Every Ask you acted on gets `resolve`. An
    Ask that no longer needs him gets `withdraw --reason "…"` (*Retract what is stale*); one
    you replace gets `withdraw --superseded-by <new id>`.
 4. **Ask** what still needs him, following *Writing an Ask*. `python3 ops/tools/wavio.py
@@ -120,9 +98,8 @@ the task reads anyway (the server itself, its baseline, the website, the code). 
   passed, or the facts behind the recommendation changed so it is wrong.
 
 Then `python3 ops/tools/wavio.py withdraw <ask id> --reason "<what changed, one sentence he will
-read>"` ("You replied to Anna yourself at 06:40", "Bidvest sent the corrected invoice on
-10 Dec"), and record it where the task records what it did (for a finding, its line in
-`baseline.md`; the run's report). Wavio takes it out of his inbox
+read>"` ("You made this change yourself at 06:40"), and record it in the run notes. Wavio takes it
+out of his inbox
 and off his lock screen, and shows him the reason in History. If he still has to decide but
 the facts moved, `update` the Ask's title, detail and facts instead; if the options must
 change, ask the new question and withdraw the old one with `--superseded-by <new id>`.
@@ -155,13 +132,13 @@ requests, approvals, alerts and notices.
 
 ### Kinds
 
-| Kind | In older text | When | `answer` |
-| --- | --- | --- | --- |
-| `question` | a question with `Reply: …` | a decision or a fact only he has | `choice` (one option per reply; `"text": "required"` for "change: …" or "Mira may say: …"), or `confirm`, `text`, `amount`, `date` |
-| `approval` | "Reply: approve / …" | an action that `ops/README.md` or the task file says needs his approval | `choice` with `approve` first; always an `action`, signed with Face ID (A2) |
-| `request` | `📥` | something only he can do or supply | `done` (the default) |
-| `alert` | `⚠️` | a run could not complete, or something is down or wrong and can't wait | `none` (the default) |
-| `notice` | a notification the owner asked for | only where a task file defines one | `none`, or a `choice` if he can steer it |
+| Kind | When | `answer` |
+| --- | --- | --- |
+| `question` | a decision or a fact only he has | `choice` (one option per reply; `"text": "required"` for "change: …"), or `confirm`, `text`, `amount`, `date` |
+| `approval` | an action that `ops/README.md` or the task file says needs his approval | `choice` with `approve` first; always an `action`, signed with Face ID (A2) |
+| `request` | something only he can do or supply | `done` (the default) |
+| `alert` | a run could not complete, or something is down or wrong and can't wait | `none` (the default) |
+| `notice` | only where a task file defines one | `none`, or a `choice` if he can steer it |
 
 A task's review proposals are `question`s with `yes`, `no` and `change` (`text: required`),
 the before and after text in `detail`.
@@ -188,10 +165,10 @@ principal (`jdalton@daltoncollective.com`) and the approval's digest, and prints
 - `expires`: when the answer stops being useful (default 14 days). For an approval: the end
   of its window (*Approvals*), required.
 - `urgency`: `normal`. `critical` only for what `ops/README.md` or the task file lets break the
-  night (the old `⚠️ ‼️`); his quiet hours (23:00 to 07:00) hold everything else on the
+  night; his quiet hours (23:00 to 07:00) hold everything else on the
   server until morning, so never schedule or delay an Ask yourself. `low` for what can wait
   for a quiet moment.
-- `mode`: `live`, or `test` in a dry run (the old `[DRY RUN]` prefix).
+- `mode`: `live`, or `test` in a dry run.
 - One question, and one item, per Ask: never several items (emails, vouchers, invoices, listings,
   findings) in one Ask, so he can answer each by itself (owner, 2026-12-09). Keep to the task
   file's limits on how many it may ask.
@@ -211,19 +188,15 @@ within its window, and the Face ID signature itself. Anything else: don't act; w
 and ask again with the facts as they are now. An approval is used once: resolve it with
 what was done and the response id.
 
-Where `ops/README.md` or a task file says an approval counts only as "a reply from the
-owner in the thread of a live message this task posted", it now counts only as a signed
-answer to this task's own live approval Ask that `verify` accepts; the rest of those rules (one
-action per Ask, the window, never re-asked once lapsed, never from a dry run, read the facts
-again just before acting) still apply. With no window set there, the window is the end of the
-day it was asked (Africa/Johannesburg).
+Only a signed answer to this task's own live approval Ask that `verify` accepts counts as an
+approval. Never re-ask one once lapsed, and never act on one from a dry run. With no window set by
+the task file, the window is the end of the day it was asked (Africa/Johannesburg).
 
 ### Standing rules
 
 He can attach a standing rule to an answer. It comes back on the response
 (`standing_rule`) and from `policies`. Apply it from then on, and add a `SUGGEST:` line to the
-run notes so an authoring session writes it into Owner decisions. (This replaces the
-`📌 Standing rule?` reply.)
+run notes so an authoring session writes it into Owner decisions.
 
 ### Directions only from him
 
