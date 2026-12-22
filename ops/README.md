@@ -27,7 +27,7 @@ The task review keeps this table true when it moves, adds or removes a scheduled
 | Code audit and fixes: audits the whole code base, fixes bugs with tests, merges and deploys to the website server | [`ops/tasks/code-audit.md`](tasks/code-audit.md) | Sundays, 01:43 | "Wavio -> Bug Fixes" |
 | App review and improvement: what to cut, improve or add; makes the changes itself, only big ones wait for the owner's yes | [`ops/tasks/app-review.md`](tasks/app-review.md) | Sundays, 05:37 (the review on the first Sunday of the month; other Sundays finish the month's list) | "Wavio -> App Improvement" |
 | UI and UX polish: makes the app beautiful and native, no bloat | [`ops/tasks/ui-ux.md`](tasks/ui-ux.md) | Saturdays, 23:13 | "Wavio -> UI/UX" |
-| Task review: finds every task in `ops/tasks/` (new ones too), measures every run, and improves every task's instructions, its own included, by experiments: each change has a hypothesis and a baseline, and is kept only if the measurements show it helped | [`ops/tasks/task-review.md`](tasks/task-review.md) | Sunday to Friday, 23:47 (not Saturday, while UI/UX runs) | "Wavio -> Task Review" |
+| Task review: finds every task in `ops/tasks/` (new ones too), measures every run, and improves and simplifies every task's instructions, its own included, by experiments that are kept only if the measurements show they helped | [`ops/tasks/task-review.md`](tasks/task-review.md) | Sunday to Friday, 23:47 (not Saturday, while UI/UX runs) | "Wavio -> Task Review" |
 
 UI/UX merges on Saturday night, the code audit reviews and deploys everything merged on Sunday
 morning, the app review builds later on Sunday (deployed the Sunday after), and the task
@@ -50,7 +50,7 @@ Shared references:
 | [`ops/docs/baserow.md`](docs/baserow.md) | Baserow database Wavio: the task review's **Experiments** table (every change, its hypothesis and verdict), its token and how to read and write it |
 | `ops/notes/<task>/` | Each task's own run notes (its memory; never sent to the owner) |
 
-**Adding a task** (in a session with the owner): a file in `ops/tasks/` with *Read first*,
+**Adding a task** (in a session with the owner): a file in `ops/tasks/`, as short as does the job, with *Read first*,
 *Permissions*, *Owner decisions for this task*, *Run mode* and the steps; a Wavio topic
 (`server/wavio-<name>`, `ops/docs/asks.md`); a row in the table above; a notes folder in
 `ops/notes/` (the task review adds the task to its roster in `ops/review/metrics.md` by itself); and its scheduled task in the "Wavio" project, whose prompt says: read
@@ -84,6 +84,10 @@ Settled questions. Don't raise these again; apply them. Decisions for one task a
   Wavio's tasks need to live on Wavio, not on server assistant. It should be able to run
   independently of the other repos"): a run needs only this repository and the "Wavio"
   environment.
+- **The simplest instructions that get the job done** (owner, 2026-12-22: "keeping instructions
+  simple and clean to prevent us from bloating"), for every task, new ones too. Whoever edits
+  these files says each thing once, and rewords or removes before adding. The task review checks
+  it (`ops/tasks/task-review.md`, step 7b).
 - **No reports** (owner, 2026-12-10: "Note that for the three scheduled tasks I don't want
   reports. They should be able to make changes and improvements to the apps on their own."):
   nothing is emailed to him. He sees what changed in the app's *What's new* popup.
