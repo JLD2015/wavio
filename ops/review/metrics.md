@@ -68,6 +68,7 @@ have no value for them (read as empty, never back-filled). `cost_usd` was added 
 | `deploy_rate` | code audit: mean of `deployed` |
 | `minutes` | median of `minutes` |
 | `cost` | median of `cost_usd` (lower is better while the task's output holds) |
+| `words` | `wc -w` of the instruction file an experiment changes, before and after (lower is better while the task's output holds; added 2026-12-22) |
 | `idle_share` | mean of `idle` over a task's runs (lower is better; a task mostly idle runs too often) |
 | `runs_per_week` | a task's rows of `kind` `run` (stood-down duplicates excluded) per 7 days, with its schedule in force |
 | `duplicate_runs` | sum of `stood_down` (lower is better; each is a run the slot didn't need) |
