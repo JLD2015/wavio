@@ -90,6 +90,9 @@ Settled questions. Don't raise these again; apply them. Decisions for one task a
 - **Merges and deploys need no approval** (owner, 2026-12-08: "You are allowed to automatically
   merge all PRs you don't need to wait for me." and "I'm ok with you automatically deploying to
   the server as well. You don't need to ask."), within each task's Permissions.
+- **Dealt with in Claude means withdrawn from Wavio** (owner, 2026-12-22: "Always withdraw
+  something from Wavio if we have dealt with it here"): `ops/docs/asks.md`, *Dealt with in the
+  Claude project*.
 - **Emails to Dalton Collective look like the website; everything else stays plain** (owner,
   2026-11-29): an email whose every recipient is a `@daltoncollective.com` address uses
   `ops/docs/report-email.html`; any other is plain (`ops/docs/email.md`, Writing the body).
