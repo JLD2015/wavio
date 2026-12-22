@@ -114,6 +114,8 @@ the task reads anyway (the server itself, its baseline, the website, the code). 
   uploaded or sent the document, answered the invitation, made the change on the server;
 - **someone else settled it:** the supplier sent the corrected invoice, the agent or tenant
   answered, the thing that was down is back up, the payment cleared;
+- **it was dealt with in the Claude project:** he answered it, or the work was done, in a chat
+  or thread of the "Wavio" project (*Dealt with in the Claude project*, below);
 - **it no longer applies:** the item was cancelled or replaced, the date it was for has
   passed, or the facts behind the recommendation changed so it is wrong.
 
@@ -130,6 +132,26 @@ change, ask the new question and withdraw the old one with `--superseded-by <new
   nothing more was needed), an approval whose action is still wanted, or another task's Ask.
 - A **dry run** withdraws only its own `mode: test` Asks; a live Ask it finds stale goes in
   its report as `🔸 Dry run: would withdraw <title>: <reason>`.
+
+### Dealt with in the Claude project
+
+**Whatever is dealt with in the Claude project is withdrawn from Wavio** (owner, 2026-12-22:
+"Always withdraw something from Wavio if we have dealt with it here"). This covers questions,
+requests, approvals, alerts and notices.
+
+- **The session that deals with it withdraws it, in the same turn.** A session working with the
+  owner runs `python3 ops/tools/wavio.py open --topic <topic>` for each `server/wavio*` topic in the
+  table above, and withdraws every Ask its work settled, whichever of these tasks sent it:
+  `withdraw <ask id> --reason "You settled this in Claude on 22 Dec: <what was decided or
+  done>"`. If he had already answered in Wavio too, it uses `resolve` instead. If the answer in
+  Claude leaves work for a later run, it first writes the decision where that run reads it
+  (*Owner decisions* in the task file, or the task's notes), so withdrawing loses nothing.
+- **A scheduled run is the backstop.** For each of its own Asks still waiting, it checks whether
+  a commit, a merged pull request, an *Owner decisions* line or, where it can read them, the
+  project's memory and threads show that it was settled since it was asked. If so, it withdraws
+  it with that as the reason.
+- Related work is not enough: if part of the question is still his to decide, leave it open (or
+  `update` it to what is left).
 
 ### Kinds
 
