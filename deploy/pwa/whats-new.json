@@ -1,11 +1,27 @@
 {
- "id": "2026-12-22",
- "date": "2026-12-22",
- "title": "What’s new",
+ "id": "2026-12-23-redesign",
+ "date": "2026-12-23",
+ "title": "A new Wavio",
  "items": [
   {
-   "title": "Sign in with just your passkey",
-   "detail": "Signing in is now one tap and Face ID. Wavio no longer asks for your address, password or a name for the device, unless you have no passkey yet. Signing out also keeps your passkey, so you can use it to come back."
+   "title": "One question at a time",
+   "detail": "What matters most is first and large. Answer it and the next one comes up by itself, until nothing is left."
+  },
+  {
+   "title": "The wave is your agents, the dot is you",
+   "detail": "The wave runs while something waits, turns red when it can’t, and lies flat when all is quiet. Tap the dot for settings."
+  },
+  {
+   "title": "Every agent has its own wave",
+   "detail": "You can see who is asking before you read the name."
+  },
+  {
+   "title": "Settings save themselves",
+   "detail": "There is no Save button any more, and a new device waiting for your approval shows on the first screen."
+  },
+  {
+   "title": "Made for the iPad and Mac too",
+   "detail": "On a wide screen the list stays beside the question."
   }
  ]
 }

@@ -18,7 +18,7 @@ to use, and does it feel like a native app?"**
 - **Beautiful, and quiet.** Restraint, rhythm, alignment, type and spacing done carefully;
   the question on the screen is the loudest thing. Polish what is there; no ornaments.
 - **Always native.** On his iPhone it must be indistinguishable from an app that shipped with
-  iOS: Apple's Human Interface Guidelines, system colours and type, safe areas, Dynamic Type,
+  iOS: Apple's Human Interface Guidelines, system type, safe areas, Dynamic Type,
   light and dark, Reduce Motion, 44-point targets, haptics where Safari allows, sheets and
   pushes that move like UIKit, no web tells (no tap flash, text selection, rubber-band
   surprises, layout shift, scrollbars, hover-only states, jank). Where web and native differ,
@@ -114,6 +114,9 @@ Wavio topic: `server/wavio-ui`.
 ## Owner decisions for this task
 
 - **A weekly UI and UX task** (2026-12-09), by the rules at the top.
+- **The app was redesigned from scratch** (2026-12-23, he asked for "an award winning design",
+  "clean and easy to use"). `deploy/pwa/README.md`, *Design*, is the language to polish within;
+  run notes from before that date describe the old look, so don't bring any of it back.
 - **No reports** (2026-12-10; `ops/README.md`): he sees what changed in the app's popup, and is
   asked only the questions these instructions name. The run notes are the tasks' own memory.
 - **Changes go in on the task's judgement; only big ones wait for him** (2026-12-09), and merges

@@ -119,10 +119,6 @@ export function unbroken(text) {
   return String(text).replace(/(?<=\d|\b[A-Z]{1,3}) (?=\d)/g, '\u00a0');
 }
 
-export function plural(n, one, many) {
-  return n === 1 ? one : (many || one + 's');
-}
-
 // "2m", "3h", "5d": the age of something, as short as a glance.
 export function ago(iso) {
   if (!iso) return '';

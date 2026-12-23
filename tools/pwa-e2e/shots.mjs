@@ -26,8 +26,11 @@ async function device({ phone }) {
     Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true });
     // Headless Chromium refuses notifications; show the screens as they are once allowed.
     if (window.Notification) Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
+    const sub = { endpoint: 'https://push.example/sub/1', options: {}, toJSON: () => ({ endpoint: 'https://push.example/sub/1', keys: { p256dh: 'BMt3IKc46O8m0nflqbOcQGAMHvQQVExy4LtFelxEDGzmM3JyrR5QNmBoRl6LNRF6P40Fby2lMvibQk9lLXx0wvA', auth: '0998pBfpdxxUo1xdzVP0vg' } }), unsubscribe: async () => true };
+    if (window.PushManager) { PushManager.prototype.getSubscription = async () => sub; PushManager.prototype.subscribe = async () => sub; }
   });
   const page = await ctx.newPage();
+  page.setDefaultTimeout(8000);
   page.on('pageerror', (e) => console.log('pageerror:', e.message));
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
@@ -55,7 +58,9 @@ async function shot(name, { only } = {}) {
   }
   if (!only) await page.emulateMedia({ colorScheme: 'light' });
 }
-const waiting = (k) => page.waitForSelector(`.lists[data-open="${k}"]`, { timeout: 40000 });
+const waiting = (k) => page.waitForSelector(`html[data-open="${k}"]`, { timeout: 40000 });
+// After an answer the app goes on to the next Ask: back to the list.
+const toList = async () => { await page.waitForTimeout(1900); if (await page.locator('.back').count()) await page.click('.back'); await page.waitForSelector('nav.tabs'); await page.waitForTimeout(500); };
 const open = async (a) => { await page.click(`a[data-ask="${a.id}"]`); await page.waitForSelector('article.ask'); await page.waitForTimeout(600); };
 const hours = (h) => new Date(Date.now() + h * 3600e3).toISOString();
 
@@ -67,7 +72,8 @@ await page.waitForSelector('button:has-text("Create a passkey"):not([disabled])'
 await shot('passkey');
 await page.click('button:has-text("Create a passkey")');
 await page.waitForSelector('nav.tabs');
-await page.waitForSelector('.empty:not(.loading)');
+await page.waitForSelector('h1:has-text("All quiet")');
+await page.waitForTimeout(1300);
 await shot('all-clear');
 
 const down = await putAsk({ kind: 'alert', urgency: 'critical', topic: 'servers/website', title: 'fernhill.example is down', answer: { type: 'none' },
@@ -105,9 +111,9 @@ await shot('question-answer');
 await page.click('.option-wrap:not(.own) .option:has-text("Something else")');
 await page.fill('.option-wrap.on textarea', 'Restart at 10:15, after the journals are posted');
 await page.locator('.option-wrap.on textarea').blur();
-await page.click('input.switch');
-await page.fill('.standing-more textarea', 'Never restart ERPNext while someone is signed in');
-await page.locator('.standing-more textarea').blur();
+await page.click('button:has-text("Make it a rule")');
+await page.fill('.standing textarea', 'Never restart ERPNext while someone is signed in');
+await page.locator('.standing textarea').blur();
 await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 await shot('question-other');
 await page.click('button:has-text("Later")');
@@ -121,9 +127,10 @@ await shot('ask-back');
 await page.click('.sheet-handle');
 await page.waitForTimeout(350);
 await page.click('button[data-primary]');
-await page.waitForTimeout(900);
+await page.waitForTimeout(850);
 await shot('sent', { only: 'light' });
 await waiting(5);
+await toList();
 
 await open(pay);
 await shot('approval');
@@ -136,10 +143,11 @@ await page.click('.sheet-handle');
 await page.waitForTimeout(350);
 await page.emulateMedia({ colorScheme: 'dark' });
 await page.click('button[data-primary]');
-await page.waitForTimeout(900);
+await page.waitForTimeout(850);
 await shot('signed', { only: 'dark' });
 await page.emulateMedia({ colorScheme: 'light' });
 await waiting(4);
+await toList();
 
 await open(rent);
 await shot('amount-test');
@@ -157,6 +165,7 @@ await open(down);
 await shot('alert');
 await page.click('button[data-primary]');
 await waiting(3);
+await toList();
 
 // The agents act: one resolves, one asks something more.
 const view = async (a, as) => (await fetch(`http://127.0.0.1:8080/agent/v1/asks/${a.id}`, { headers: { Authorization: 'Bearer ' + (as?.token || process.env.AGENT_TOKEN), 'HILP-Version': '2027-01' } })).json();
@@ -191,11 +200,23 @@ await d2.page.goto(APP);
 await signIn(d2.page, 'MacBook Pro');
 await d2.page.click('button:has-text("Create a passkey"):not([disabled])');
 await d2.page.waitForSelector('text=Approve this device');
-await page.click('nav.tabs a[href="#/settings"]');
-await page.waitForSelector('button:has-text("Approve")', { timeout: 40000 });
-await page.waitForTimeout(400);
+await page.waitForSelector('.banner:has-text("wants to sign in")', { timeout: 40000 });
+await page.click('a.you');
+await page.waitForSelector('.profile');
+await page.waitForTimeout(600);
 await shot('settings');
-await page.evaluate(() => window.scrollTo(0, 760));
+await page.click('a[href="#/settings/notifications"]');
+await page.waitForSelector('form.delivery');
+await page.waitForTimeout(600);
+await page.click('input[aria-label="Quiet hours"]');
+await page.waitForTimeout(400);
+await shot('settings-notifications');
+await page.click('.back');
+await page.waitForSelector('.profile');
+await page.waitForTimeout(600);
+await page.click('a[href="#/settings/devices"]');
+await page.waitForSelector('button:has-text("Approve")');
+await page.waitForTimeout(600);
 await shot('settings-devices');
 await page.click('button:has-text("Approve")');
 await page.waitForTimeout(500);
@@ -204,5 +225,16 @@ const { page: p2 } = d2;
 await p2.screenshot({ path: `${out}${String(++n).padStart(2, '0')}-new-device-light.png` });
 await p2.emulateMedia({ colorScheme: 'dark' });
 await p2.screenshot({ path: `${out}${String(n).padStart(2, '0')}-new-device-dark.png` });
+// A Mac: the list stays beside the Ask.
+await p2.close();
+await page.click('.sheet-handle');
+await page.setViewportSize({ width: 1280, height: 832 });
+await page.goto(APP + '#/');
+await page.waitForSelector('.side');
+await page.waitForTimeout(600);
+await page.click('.side .card:not(.hero)');
+await page.waitForSelector('article.ask');
+await page.waitForTimeout(700);
+await shot('wide');
 console.log(n, 'screens in', out);
 await browser.close();

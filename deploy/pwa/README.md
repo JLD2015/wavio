@@ -14,7 +14,7 @@ client metadata document, so that it always names this server's origin.
 | `js/passkey.js` | Passkey registration, self-verification, and A2 signatures over the canonical response payload |
 | `js/push.js` | Web Push subscription and pusher registration |
 | `js/ask.js` | An Ask: the card, the full view, every answer type, ask back, later, decline, standing rules |
-| `js/app.js` | Screens: sign in, set-up, inbox, history, settings (delivery, devices, agents, rules) |
+| `js/app.js` | Screens: sign in, set-up, the two lists (Waiting, Done), the way from one Ask to the next, settings |
 | `js/enc.js`, `js/db.js`, `js/ui.js` | base64url, synchronous SHA-256, RFC 8785 JSON, ULIDs; IndexedDB; DOM helpers, bottom sheets, switches, haptics |
 | `js/icons.js` | Every icon and the mark, drawn as SVG (no icon font, no images) |
 | `js/whats-new.js` | "What's fixed": shows `whats-new.json` once, the next time the app opens after a release that fixed something (written by the operator's release process; absent or empty, nothing shows) |
@@ -27,25 +27,45 @@ with a passkey as its signing key (3a) and Web Push (9).
 One decision at a time: the page is quiet so the question is loud. Screenshots of every key
 screen, light and dark, are in [`docs/screenshots/`](../../docs/screenshots/).
 
-- **Apple's own system colours** (a design choice): the grey canvas, white cards and blue
-  actions of iOS, so the app sits on the phone as if it shipped with it. Other colour appears
-  only where it carries meaning: the kind of Ask (question blue, approval indigo, request
-  teal, alert red), urgency, and the outcome.
-- **The mark is a loop with you in it.** Open, the loop waits for the dot. When you answer,
-  and when nothing is waiting, the loop closes around a tick.
-- **The inbox is sorted into what needs you now, what is waiting, and what can wait.** Each
-  card shows who asks (verified), the question, and the answer the agent recommends.
-- **An Ask reads top to bottom as a decision:** who asks, the question, what exactly you are
-  approving (every parameter, as signed), the recommendation and its reason, what the agent
-  knows (third parties' words set apart as quotations), then your answer.
+Redesigned from scratch on 2026-12-23, at the owner's request. The idea is the mark's own:
+**the wave is your agents, the dot is you.**
+
+- **The wave runs across the top of the lists and ends at you**, the blue dot, which opens
+  Settings. It runs while something waits, turns red and quick when it can't wait, and lies
+  flat when all is quiet. After an answer it leaves the dot again, towards the agent.
+- **Ink on a bare page, and two colours that mean something.** Blue is you: the dot, what you
+  have chosen, the button that sends it, what you can tap. Red is what can't wait (and what
+  can't be undone). Amber warns and green confirms, in small print only. Kinds of Ask have no
+  colour or icon; the sentence says it ("Otto (servers) needs your approval").
+- **Every agent has a voice:** a small wave drawn from its address (`voice()` in
+  `js/icons.js`), the same everywhere.
+- **First in line is large.** The list opens with a headline that says how things stand ("One
+  thing can't wait. Five things can."), then the first Ask on ink (on red when critical), then
+  the rest as plain rows, each with one line that reads as a sentence ("Otto (servers) suggests
+  Restart now"). What can wait sits last. *Waiting* and *Done* are the only two lists.
+- **One after the other.** An answer brings up the next Ask in line by itself; "3 more" at the
+  top passes one over. Low-priority Asks are never brought up this way after others. Back is
+  always the list.
+- **An Ask reads top to bottom as a decision:** who asks, the question, the slip you sign (every
+  parameter, as signed, torn off along a wave), the suggestion and its reason, what the agent
+  knows (third parties' words set apart as quotations), then your answer. The chosen answer
+  turns to ink and carries the dot.
+- **What an answer rarely needs waits behind a small button:** a note, your own words, a
+  standing rule. Each opens its box in place.
 - **One button at the thumb always says what a tap will send** ("Restart now", "Approve with
-  Face ID"). The recommended answer is already selected, so agreeing is one tap. Ask back,
+  Face ID"). The suggested answer is already selected, so agreeing is one tap. Ask back,
   Later and Decline sit under it and open bottom sheets.
-- **It behaves like an app.** Screens push and pop, tabs cross-fade (View Transitions), sheets
-  slide up, follow a finger down to close and stay above the keyboard, the text follows the size set in iOS (Dynamic Type),
-  nothing selects, zooms or flashes on a tap, a text field shows its caret and no web focus ring on
-  a touch screen, small text is in Apple's secondary label colour (4.5:1 or better), amounts read the way the phone writes money and never break across a line, a sheet brings up the keyboard only when it needs text, switches and answers tick the Taptic Engine
-  where Safari allows it, a choice in a settings row is a grey value with up-and-down chevrons like iOS's pop-up buttons, on a phone held sideways the answer bar folds into one row, and all of it follows light and dark mode, Increase Contrast (Apple's increased-contrast colours) and Reduce Motion.
+- **Settings is a short list that says how things stand**, each row a screen; every change
+  saves itself. A device waiting for approval shows on the lists too.
+- **On a wide screen** (900 points and up: an iPad on its side, a Mac) the list stays beside the Ask.
+- **It behaves like an app.** Screens push and pop, the next Ask rises, lists cross-fade (View
+  Transitions), sheets slide up, follow a finger down to close and stay above the keyboard, the
+  text follows the size set in iOS (Dynamic Type), nothing selects, zooms or flashes on a tap, a
+  text field shows its caret and no web focus ring on a touch screen, small text has a contrast
+  of 4.5:1 or better, amounts read the way the phone writes money and never break across a line,
+  a sheet brings up the keyboard only when it needs text, switches and answers tick the Taptic
+  Engine where Safari allows it, on a phone held sideways the answer bar folds into one row, and
+  all of it follows light and dark mode, Increase Contrast and Reduce Motion (the wave stands still).
 
 `tools/pwa-icons.mjs` redraws the icons in `icons/` from the mark (a wave carrying a dot):
 the Home Screen icons, the maskable one for Android, the notification badge, and `icon.svg`,
@@ -105,6 +125,6 @@ light and dark.
 The end-to-end test signs in twice with virtual passkeys, has an agent ask a question, an
 A2 approval, an alert, a TEST amount, a form and a request, answers each (the approval with a
 passkey signature the server verifies), answers offline and checks the outbox delivers once,
-and approves a second device from the first. `tools/pwa-e2e/withdraw.mjs` (on a fresh database, with `CHANNEL=chromium` for notifications) checks that a withdrawn Ask leaves the inbox and that the `closed` push replaces its notification with one that stays showing (Safari revokes a subscription after pushes that end with none) until the app opens. `tools/pwa-e2e/lost-push.mjs` (on a fresh database, `CHANNEL=chromium`) checks that a lost push subscription is noticed on launch and turned back on with one tap. `tools/pwa-e2e/history.mjs` (on a fresh database) checks that an Ask you
+and approves a second device from the first. `tools/pwa-e2e/withdraw.mjs` (on a fresh database, with `CHANNEL=chromium` for notifications) checks that a withdrawn Ask leaves the inbox and that the `closed` push replaces its notification with one that stays showing (Safari revokes a subscription after pushes that end with none) until the app opens. `tools/pwa-e2e/lost-push.mjs` (on a fresh database, `CHANNEL=chromium`) checks that a lost push subscription is noticed on launch and turned back on with one tap. `tools/pwa-e2e/flow.mjs` (on a fresh database) checks the way from one Ask to the next, that nothing is cut off on the smallest iPhone at a large text size, and the wide layout. `tools/pwa-e2e/history.mjs` (on a fresh database) checks that an Ask you
 answered shows in History at once, before its agent resolves it. `tools/pwa-e2e/approval-params.mjs` checks that an approval shows its parameters exactly as signed (nesting, dots, case, empty objects, bidi overrides). `tools/pwa-e2e/passkey-signin.mjs` (on a fresh database) checks that a passkey alone signs in: after signing out, without a tap when the session ended by itself, and with a clear message when the passkey was revoked. `tools/pwa-e2e/money.mjs` checks that an amount keeps every decimal the agent gave. Web Push delivery itself needs a real browser
 and push service, and has not been tested on a phone yet.
