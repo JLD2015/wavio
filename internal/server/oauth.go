@@ -516,7 +516,7 @@ func (t *throttle) reset(addr string) {
 
 var pageTmpl = template.Must(template.New("page").Parse(`<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Sign in to Wavio</title>
 <style>
 ` + pageCSS + `</style></head><body><main>
@@ -537,23 +537,23 @@ var pageTmpl = template.Must(template.New("page").Parse(`<!DOCTYPE html>
 </main></body></html>`))
 
 // pageCSS styles the server's own pages (sign-in and setup), like the app.
-const pageCSS = `:root{--bg:#f2f2f7;--surface:#fff;--ink:#000;--ink2:#6c6c70;--ink3:#a1a1a6;--fill:rgba(118,118,128,.18);--accent:#007aff;--bad:#ff3b30;--badbg:rgba(255,59,48,.1);--shadow:0 1px 2px rgba(0,0,0,.04);color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#000;--surface:#1c1c1e;--ink:#fff;--ink2:#98989f;--ink3:#636366;--fill:rgba(118,118,128,.32);--accent:#0a84ff;--bad:#ff453a;--badbg:rgba(255,69,58,.16);--shadow:none}}
+const pageCSS = `:root{--bg:#fff;--surface:#f4f4f6;--ink:#0b0b0f;--ink2:#66666c;--ink3:#77777e;--fill:#f4f4f6;--accent:#0071e3;--link:#0068d9;--bad:#d70015;--badbg:rgba(255,59,48,.09);color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--surface:#17171a;--ink:#f5f5f7;--ink2:#9a9aa2;--ink3:#85858d;--fill:#17171a;--link:#409cff;--bad:#ff5f57;--badbg:rgba(255,69,58,.17)}}
 *{box-sizing:border-box}
 body{font:17px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);margin:0;display:flex;justify-content:center;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 main{max-width:420px;width:100%;padding:calc(env(safe-area-inset-top) + 36px) 24px calc(env(safe-area-inset-bottom) + 24px)}
-svg{display:block;width:44px;height:44px;margin-bottom:18px}
-h1{font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.03em;margin:0 0 8px}
-p{font-size:15px;color:var(--ink2);margin:0 0 6px}p strong{color:var(--ink)}
+svg{display:block;width:56px;height:56px;margin:0 0 20px -6px}
+h1{font-size:33px;line-height:1.08;font-weight:700;letter-spacing:-.035em;margin:0 0 8px}
+p{font-size:16px;color:var(--ink2);margin:0 0 6px}p strong{color:var(--ink)}
 label{display:block;font-size:13px;font-weight:600;margin:16px 4px 6px;color:var(--ink2)}
-input{width:100%;font:inherit;color:var(--ink);padding:14px 16px;border:0;border-radius:16px;background:var(--surface);box-shadow:var(--shadow);outline:0;-webkit-appearance:none;appearance:none}
+input{width:100%;font:inherit;color:var(--ink);padding:14px 16px;border:0;border-radius:18px;background:var(--surface);outline:0;-webkit-appearance:none;appearance:none}
 input:focus{box-shadow:0 0 0 2px var(--accent)}
 .row{display:flex;gap:10px;margin-top:26px}
-button{flex:1;font:inherit;font-weight:650;min-height:54px;border-radius:18px;border:0;cursor:pointer;color:var(--ink);background:var(--fill);transition:transform .18s,opacity .18s}
+button{flex:1;font:inherit;font-weight:600;min-height:56px;border-radius:28px;border:0;cursor:pointer;color:var(--ink);background:var(--fill);transition:transform .18s,opacity .18s}
 button:active{transform:scale(.97);opacity:.8}
 .go{flex:2;background:var(--accent);color:#fff}
 .err{background:var(--badbg);color:var(--bad);padding:12px 14px;border-radius:16px;font-size:15px;font-weight:550;margin-bottom:18px}
-summary{font-size:15px;color:var(--accent);margin:16px 4px 0;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}details[open] summary{display:none}
+summary{font-size:15px;color:var(--link);margin:16px 4px 0;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}details[open] summary{display:none}
 code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink3);word-break:break-all}
 `
 

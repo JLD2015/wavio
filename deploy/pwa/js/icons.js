@@ -26,6 +26,8 @@ const PATHS = {
   sparkle: ['M12 4c.6 4.2 3.8 7.4 8 8-4.2.6-7.4 3.8-8 8-.6-4.2-3.8-7.4-8-8 4.2-.6 7.4-3.8 8-8Z'],
   device: ['M8.5 3.5h7a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z', 'M11 17.5h2'],
   share: ['M12 14.5V4M8.5 7.5 12 4l3.5 3.5', 'M7.5 10.5H7a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.5a2 2 0 0 0-2-2h-.5'],
+  arrow: ['M5 12h14M13 6l6 6-6 6'],
+  plus: ['M12 5.5v13M5.5 12h13'],
   send: ['M12 19V5.5M6 11.5l6-6 6 6'],
   agent: ['M7 8.5h10a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 16v-5A2.5 2.5 0 0 1 7 8.5Z', 'M12 8.5V5.2M9.5 13v1.2M14.5 13v1.2'],
   rule: ['M6 5.5h12M6 12h12M6 18.5h7'],
@@ -59,21 +61,36 @@ export function seal(cls = '') {
 }
 
 // The mark: one wave, carrying you (the dot). It is the app icon's drawing
-// (tools/pwa-icons.mjs). Two other states are not the mark but go with it:
-// 'busy' is an open ring that turns while the app waits for the server, and
-// 'closed' is a ring with a tick: nothing is waiting, or an answer was sent.
-export function mark(state = 'open', cls = '') {
-  const common = { fill: 'none', stroke: 'currentColor', 'stroke-width': '4.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
-  if (state === 'closed') {
-    return svg({ viewBox: '0 0 48 48', class: 'mark closed ' + cls, 'aria-hidden': 'true' },
-      node('circle', { ...common, class: 'ring', cx: 24, cy: 24, r: 15, pathLength: 1, transform: 'rotate(-45 24 24)' }),
-      node('path', { ...common, class: 'tick', d: 'M17.2 24.6l4.9 4.9 9-10.2', 'stroke-width': '4', pathLength: 1 }));
-  }
-  if (state === 'busy') {
-    return svg({ viewBox: '0 0 48 48', class: 'mark busy ' + cls, 'aria-hidden': 'true' },
-      node('path', { ...common, class: 'ring', d: 'M38.1 18.87A15 15 0 1 1 29.13 9.9' }));
-  }
-  return svg({ viewBox: '0 0 48 48', class: 'mark ' + cls, 'aria-hidden': 'true' },
-    node('path', { ...common, class: 'wave', 'stroke-width': '6.4', d: 'M6 24A9 9 0 0 1 24 24A9 9 0 0 0 42 24' }),
+// (tools/pwa-icons.mjs).
+export function mark() {
+  return svg({ viewBox: '0 0 48 48', class: 'mark', 'aria-hidden': 'true' },
+    node('path', { fill: 'none', stroke: 'currentColor', 'stroke-linecap': 'round', 'stroke-width': '6.4', d: 'M6 24A9 9 0 0 1 24 24A9 9 0 0 0 42 24' }),
     node('circle', { class: 'dot', cx: 33, cy: 24, r: 3.6 }));
+}
+
+// The wave as a line that runs: sine periods of 64 points, drawn from two
+// curves each. The stylesheet moves it by one period, for ever, and flattens
+// it when nothing is waiting.
+export function wave(periods = 40, cls = '') {
+  const half = (d) => `c11.65 ${-16 * d} 20.35 ${-16 * d} 32 0`;
+  return svg({ viewBox: `0 0 ${periods * 64} 32`, width: periods * 64, height: 32, class: 'wave-line ' + cls, 'aria-hidden': 'true' },
+    node('path', { d: 'M0 16' + (half(1) + half(-1)).repeat(periods), fill: 'none', stroke: 'currentColor', 'stroke-width': 3, 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' }));
+}
+
+// An agent's voice: a wave of its own, always the same for the same address,
+// so you know who is asking before you read the name.
+const SHAPES = [() => 1, (t) => Math.sin(Math.PI * t), (t) => 1 - 0.8 * t, (t) => 0.2 + 0.8 * t, (t) => Math.abs(Math.cos(Math.PI * t)) * 0.85 + 0.15];
+export function voice(id) {
+  let n = 2166136261 ^ 19; // the start that keeps the most voices apart
+  for (const c of String(id)) n = Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0;
+  n = (n ^ (n >>> 15)) >>> 0;
+  const shape = SHAPES[n % SHAPES.length];
+  const turns = [1, 1.5, 2, 3][(n >>> 5) % 4];
+  const up = (n >>> 9) & 1 ? 1 : -1;
+  const pts = Array.from({ length: 49 }, (_, i) => {
+    const t = i / 48;
+    return (8 + 24 * t).toFixed(2) + ' ' + (20 - up * 9 * shape(t) * Math.sin(2 * Math.PI * turns * t)).toFixed(2);
+  });
+  return svg({ viewBox: '0 0 40 40', class: 'voice', 'aria-hidden': 'true' },
+    node('path', { d: 'M' + pts.join('L'), fill: 'none', stroke: 'currentColor', 'stroke-width': 2.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 }

@@ -43,7 +43,7 @@ log('device 1 verified, inbox shown:', await d1.page.textContent('main'));
 // before the test taps anything, or it covers the tap.
 await d1.page.locator('.sheet-wrap .whats-new').waitFor({ timeout: 3000 }).then(() => d1.page.click('.sheet-wrap button:has-text("Got it")'), () => {});
 
-const waiting = (n, timeout = 15000) => d1.page.waitForSelector(`.lists[data-open="${n}"]`, { timeout });
+const waiting = (n, timeout = 15000) => d1.page.waitForSelector(`html[data-open="${n}"]`, { timeout });
 
 // Agent asks; the open app gets them by long-poll.
 const q = await putAsk({ topic: 'servers/erpnext', kind: 'question', title: 'Restart ERPNext now, or wait for the maintenance window?', detail: 'Memory has been above 90% for 3 hours.\nThe workers are swapping.',
@@ -64,12 +64,14 @@ await waiting(6, 40000);
 log('long-poll delivered 6 asks');
 await d1.page.screenshot({ path: shots + '03-inbox.png', fullPage: true });
 
+// After an answer the app may be on the next Ask: watch for a new one from the list.
+const arrives = async (a) => { await d1.page.goto(APP + '#/'); await d1.page.waitForSelector(`a[href="#/ask/${a.id}"]`, { timeout: 40000 }); };
 const primary = 'button[data-primary]';
 const open = async (a) => { await d1.page.goto(APP + '#/ask/' + a.id); await d1.page.waitForSelector('article.ask'); await d1.page.waitForTimeout(200); };
 const state = async (a) => (await (await fetch(`http://127.0.0.1:8080/agent/v1/asks/${a.id}`, { headers: { Authorization: 'Bearer ' + process.env.AGENT_TOKEN, 'HILP-Version': '2027-01' } })).json());
 
 // Every answer can carry a note (value.text), whatever its type.
-const note = (t) => d1.page.fill('textarea.note:visible', t);
+const note = async (t) => { await d1.page.click('button:has-text("Add a note")'); await d1.page.fill('textarea.note:visible', t); };
 const hasNote = (s, t) => { if (s.responses?.[0]?.value?.text !== t) throw new Error('note missing: ' + JSON.stringify(s.responses?.[0]?.value)); };
 
 await open(q); await d1.page.screenshot({ path: shots + '04-question.png', fullPage: true });
@@ -93,7 +95,7 @@ hasNote(s, 'Pay it from the Capitec account');
 await open(am); await d1.page.screenshot({ path: shots + '06-amount-test.png', fullPage: true });
 // Without set answers there is no "None of these": the link says what it does, and back.
 { const t = async () => (await d1.page.textContent('button.own-switch')).trim();
-  if (await t() !== 'Answer in your own words') throw new Error('amount own link: ' + await t());
+  if (await t() !== 'In my own words') throw new Error('amount own link: ' + await t());
   await d1.page.click('button.own-switch');
   if (await t() !== 'Enter an amount') throw new Error('amount own link, back: ' + await t());
   await d1.page.click('button.own-switch'); }
@@ -109,9 +111,6 @@ await d1.page.setViewportSize({ width: 844, height: 390 });
 { const h = (await d1.page.locator('.dock').boundingBox()).height;
   if (h > 90) throw new Error('landscape answer bar is ' + h + ' px tall'); }
 await d1.page.setViewportSize({ width: 390, height: 844 });
-// The amount and the note are separate cards, spaced like every other answer.
-{ const [a, b] = await Promise.all(['.amount', '.std-answer > textarea'].map((sel) => d1.page.locator(sel).first().boundingBox()));
-  if (b.y - (a.y + a.height) < 8) throw new Error('amount and note touch: ' + (b.y - a.y - a.height)); }
 // The recommended amount reads as the phone writes money; the field keeps the plain number.
 { const want = await d1.page.evaluate(() => new Intl.NumberFormat(undefined, { style: 'currency', currency: 'ZAR' }).format(18500));
   const got = await d1.page.textContent('.rec-value');
@@ -119,6 +118,9 @@ await d1.page.setViewportSize({ width: 390, height: 844 });
   if ((await d1.page.inputValue('input[inputmode=decimal]')) !== '18500.00') throw new Error('the amount field changed its number'); }
 await d1.page.fill('input[inputmode=decimal]', '19000');
 await note('Excluding VAT');
+// The amount and the note are apart, spaced like every other answer.
+{ const [a, b] = await Promise.all(['.amount', '.std-answer > textarea'].map((sel) => d1.page.locator(sel).first().boundingBox()));
+  if (b.y - (a.y + a.height) < 8) throw new Error('amount and note touch: ' + (b.y - a.y - a.height)); }
 await d1.page.click(primary);
 await waiting(3);
 s = await state(am); log('amount:', s.state, JSON.stringify(s.responses?.[0]?.value));
@@ -146,7 +148,7 @@ hasNote(s, 'I restarted Caddy');
 const oc = await putAsk({ kind: 'question', topic: 'personal/inbox', title: 'Reply to Anna about Friday?', recommendation: { option: 'yes', reason: 'She asked twice' },
   answer: { type: 'choice', options: [{ id: 'yes', label: 'Send the draft' }, { id: 'no', label: 'Don’t reply' }] } });
 const ob = await putAsk({ kind: 'question', topic: 'servers/erpnext', title: 'Keep the logs for 90 days?', recommendation: { value: true, reason: 'Matches the policy' }, answer: { type: 'confirm' } });
-await d1.page.waitForSelector(`a[href="#/ask/${ob.id}"]`, { timeout: 40000 });
+await arrives(ob);
 await open(oc);
 await d1.page.click('.option-wrap.own .option');
 if ((await d1.page.textContent(primary)).trim() !== 'Send my answer') throw new Error('choice own: primary label ' + await d1.page.textContent(primary));
@@ -158,7 +160,7 @@ await d1.page.waitForTimeout(1500);
 s = await state(oc); log('own answer (choice):', s.state, JSON.stringify(s.responses?.[0]?.value));
 if (JSON.stringify(s.responses?.[0]?.value) !== '{"text":"I already replied to her myself this morning"}') throw new Error('choice own answer wrong');
 await open(ob);
-if ((await d1.page.textContent('button.own-switch')).trim() !== 'None of these fit? Type your own answer') throw new Error('confirm own link text');
+if ((await d1.page.textContent('button.own-switch')).trim() !== 'In my own words') throw new Error('confirm own link text');
 await d1.page.click('button.own-switch');
 if (await d1.page.isVisible('button:has-text("Yes")')) throw new Error('confirm buttons still shown in own mode');
 await d1.page.fill('textarea.own-text:visible', 'Keep 30 days, then archive to B2');
@@ -171,7 +173,7 @@ if (JSON.stringify(s.responses?.[0]?.value) !== '{"text":"Keep 30 days, then arc
 // A request ("I've done it"): typing turns the button into "Send my answer",
 // which sends {text} alone, never done:true.
 const od = await putAsk({ kind: 'request', topic: 'accounting/bank', title: 'Download the OVHcloud invoice into Invoice Filing', answer: { type: 'done' } });
-await d1.page.waitForSelector(`a[href="#/ask/${od.id}"]`, { timeout: 40000 });
+await arrives(od);
 await open(od);
 if ((await d1.page.textContent(primary)).trim() !== 'I’ve done it') throw new Error('done: primary label ' + await d1.page.textContent(primary));
 if (await d1.page.isVisible('button.own-switch')) throw new Error('done: own-answer switch shown');
@@ -221,7 +223,7 @@ s = await state(rq); log('request ask-back:', s.state, s.responses?.[0]?.outcome
 
 // Offline outbox: answer while the network is down, then come back.
 const q2 = await putAsk({ kind: 'question', topic: 'servers/erpnext', title: 'Offline test: keep the backups for 30 days?', recommendation: { value: true, reason: 'Matches the policy' }, answer: { type: 'confirm' } });
-await d1.page.waitForSelector(`a[href="#/ask/${q2.id}"]`, { timeout: 40000 });
+await arrives(q2);
 await open(q2);
 await d1.ctx.setOffline(true);
 await d1.page.click(primary);
@@ -241,13 +243,11 @@ await d2.page.waitForSelector('text=Approve this device');
 const code = await d2.page.textContent('.code');
 await d2.page.screenshot({ path: shots + '10-pending.png', fullPage: true });
 log('device 2 pending, code', code);
-await d1.page.goto(APP + '#/settings');
+// The new device says so on every screen, one tap from its approval.
+await d1.page.waitForSelector('.banner:has-text("wants to sign in")', { timeout: 40000 });
+await d1.page.click('.banner a:has-text("Review")');
 await d1.page.waitForSelector('button:has-text("Approve")', { timeout: 40000 });
 await d1.page.screenshot({ path: shots + '11-settings.png', fullPage: true });
-// The time zone shows in full, not cut off.
-if (await d1.page.locator('input[aria-label="Time zone"]').evaluate((e) => e.scrollWidth > e.clientWidth)) throw new Error('the time zone is cut off');
-// A choice in a row is an iOS pop-up button: no box around the value.
-if ((await d1.page.locator('select[aria-label="Lock screen shows"]').evaluate((e) => getComputedStyle(e).backgroundColor)) !== 'rgba(0, 0, 0, 0)') throw new Error('the Lock screen choice has a box');
 await d1.page.click('button:has-text("Approve")');
 log('code on device 1:', await d1.page.textContent('.sheet .code'), 'matches:', (await d1.page.textContent('.sheet .code')) === code);
 await d1.page.screenshot({ path: shots + '11b-approve-device.png' });
@@ -260,13 +260,20 @@ await d2.page.goto(APP + '#/history');
 await d2.page.waitForTimeout(800);
 await d2.page.screenshot({ path: shots + '12-history.png', fullPage: true });
 
-// Device 1: settings save.
-await d1.page.goto(APP + '#/settings');
+// Device 1: a setting saves itself, and is there after a reload.
+await d1.page.goto(APP + '#/settings/notifications');
 await d1.page.waitForSelector('form.delivery');
-await d1.page.fill('form.delivery input[type=number] >> nth=0', '12');
-await d1.page.click('.savebar button');
-await d1.page.waitForTimeout(800);
-log('settings saved toast seen:', await d1.page.locator('.toast').count());
+// The time zone shows in full, not cut off.
+if (await d1.page.locator('select[aria-label="Time zone"]').evaluate((e) => e.scrollWidth > e.clientWidth)) throw new Error('the time zone is cut off');
+// A choice in a row is an iOS pop-up button: no box around the value.
+if ((await d1.page.locator('select[aria-label="Lock screen shows"]').evaluate((e) => getComputedStyle(e).backgroundColor)) !== 'rgba(0, 0, 0, 0)') throw new Error('the Lock screen choice has a box');
+const saved = d1.page.waitForResponse((r) => r.url().endsWith('/settings') && r.request().method() === 'PUT' && r.ok());
+await d1.page.selectOption('select[aria-label="Remind me"]', '12');
+await saved;
+await d1.page.reload();
+await d1.page.waitForSelector('form.delivery');
+if ((await d1.page.inputValue('select[aria-label="Remind me"]')) !== '12') throw new Error('the reminder setting did not stay');
+log('settings: a change saves itself');
 
 // Service worker push handler, through CDP.
 const sw = await d1.ctx.serviceWorkers();

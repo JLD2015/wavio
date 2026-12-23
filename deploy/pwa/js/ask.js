@@ -1,12 +1,13 @@
 // One Ask: the card in the list, and the full view with its answer.
 import { h, relative, when, toast, busy, sheet, toggle, ago, haptic, unbroken } from './ui.js';
-import { icon, seal } from './icons.js';
+import { icon, seal, voice } from './icons.js';
 import { ulid, nowUTCSeconds } from './enc.js';
 import { kv } from './db.js';
 import { enqueue, isOpen } from './sync.js';
 import * as passkey from './passkey.js';
 
-const KIND = { question: 'Question', approval: 'Approval', request: 'Request', notice: 'Notice', alert: 'Alert' };
+// What the agent is doing, as the second half of a sentence that starts with its name.
+const SAYS = { question: 'asks', approval: 'needs your approval', request: 'asks you to do this', notice: 'lets you know', alert: 'raised an alert' };
 const URGENCY_RANK = { critical: 0, normal: 1, low: 2 };
 const KNOWN_TYPES = new Set(['confirm', 'choice', 'multi', 'text', 'number', 'amount', 'date', 'form', 'none', 'done']);
 const ANSWERABLE_KINDS = ['question', 'approval', 'request'];
@@ -29,26 +30,13 @@ export function sortAsks(list) {
     new Date(b.created) - new Date(a.created));
 }
 
-const kindOf = (ask) => (KIND[ask.kind] ? ask.kind : 'notice');
+const kindOf = (ask) => (SAYS[ask.kind] ? ask.kind : 'notice');
 const agentInfo = (ask) => ask.agent_info || { name: ask.agent, id: ask.agent, operator: (ask.agent || '').split('@')[1] };
 export const agentName = (ask) => { const i = agentInfo(ask); return i.name || i.id || 'The agent'; };
 // "Otto (servers)" is "Otto" in a sentence.
 const shortName = (ask) => agentName(ask).replace(/\s*\(.*\)\s*$/, '') || agentName(ask);
 
-function tile(ask) {
-  const k = kindOf(ask);
-  return h('span', { class: 'tile k-' + k + (ask.urgency === 'critical' ? ' critical' : ''), role: 'img', 'aria-label': KIND[ask.kind] || ask.kind }, icon(k));
-}
-
-function avatar(ask) {
-  const i = agentInfo(ask);
-  const words = (i.name || i.id || '?').replace(/[()]/g, ' ').trim().split(/\s+/);
-  const el = h('span', { class: 'avatar', 'aria-hidden': 'true' }, (words[0][0] + (words[1] ? words[1][0] : '')).toUpperCase());
-  let hash = 2166136261;
-  for (const c of i.id || i.name || '') hash = Math.imul(hash ^ c.charCodeAt(0), 16777619) >>> 0;
-  el.style.setProperty('--hue', String(hash % 360));
-  return el;
-}
+export const face = (ask) => h('span', { class: 'face' }, voice(agentInfo(ask).id || agentName(ask)));
 
 function stateLine(ask) {
   switch (ask.state) {
@@ -141,35 +129,49 @@ function recommendationLabel(spec, rec) {
 
 // ---- The card in a list ----
 
-export function card(ask, pending) {
-  const fu = ask.state === 'input_required' && ask.follow_up ? ask.follow_up : null;
-  const cur = fu || ask;
+// What you said, for a row under Done.
+function yourAnswer(ask) {
+  const r = (ask.responses || []).at(-1);
+  if (!r) return '';
+  if (r.outcome === 'declined') return 'You declined';
+  if (r.outcome !== 'answered') return '';
+  return 'You: ' + (describeValue(ask.answer || {}, r.value) || 'Got it');
+}
+
+// A row: whose it is, what it asks, and one line that reads as a sentence
+// ("Otto (servers) suggests Restart now"). `hero` is the first in line: the
+// same Ask, large, on ink.
+export function card(ask, pending, { hero = false, on = false } = {}) {
+  const cur = ask.state === 'input_required' && ask.follow_up ? ask.follow_up : ask;
   const open = isOpen(ask) && !pending;
-  const st = stateLine(ask);
   const rec = open ? recommendationLabel(cur.answer || ask.answer || {}, cur.recommendation) : '';
-  const i = agentInfo(ask);
-  const exp = open ? expiryNote(ask, 12) : null;
-  const key = open && ask.assurance === 'A2' ? h('span', { class: 'needs-key', title: 'Signed with your passkey' }, authIcon()) : null;
-  const foot = [
-    ask.mode === 'test' ? h('span', { class: 'tag test' }, 'TEST') : null,
-    pending ? h('span', { class: 'pending' + (pending === 'Not sent' ? ' failed' : '') }, pending) : st ? h('span', { class: 'state s-' + ask.state }, st) : null,
-    !pending && ask.resolution && ask.resolution.text ? h('span', { class: 'did' }, ask.resolution.text) : null,
-    rec ? h('span', { class: 'hint-rec' }, icon('sparkle'), h('span', null, rec)) : null,
-    exp || key ? h('span', { class: 'spacer' }) : null, exp, key,
-  ];
+  const critical = open && ask.urgency === 'critical';
+  const who = h('span', { class: 'who' }, agentName(ask));
+  const test = ask.mode === 'test' ? h('span', { class: 'tag test' }, 'TEST') : null;
+  const line = pending ? [h('span', { class: 'pending' + (pending === 'Not sent' ? ' failed' : '') }, pending)]
+    : !open ? [['expired', 'withdrawn'].includes(ask.state) ? stateLine(ask) : [yourAnswer(ask), ask.resolution && ask.resolution.text].filter(Boolean).join(' · ') || stateLine(ask)]
+      : [critical && !hero ? h('span', { class: 'urgent' }, 'Urgent · ') : null, hero ? null : who,
+        cur !== ask ? (hero ? 'Asked something more' : ' asked something more')
+          : rec ? [hero ? 'Suggests ' : ' suggests ', h('b', null, rec)]
+            : hero ? ask.topic || '' : ask.topic ? ' · ' + ask.topic : ''];
+  const key = open && ask.assurance === 'A2' ? h('span', { class: 'needs-key', role: 'img', 'aria-label': 'Signed with ' + (AUTH === 'passkey' ? 'your passkey' : AUTH) }, authIcon()) : null;
+  const age = h('span', { class: 'ago' }, ago(ask.updated || ask.created));
+  const title = h('div', { class: 'card-title' }, unbroken(cur.title));
+  const foot = h('div', { class: 'card-foot' }, test, h('span', { class: 'sum' }, line));
   return h('a', {
-    class: 'card k-' + kindOf(ask) + ' u-' + (ask.urgency || 'normal') + (ask.mode === 'test' ? ' is-test' : '') + (open ? '' : ' quiet'),
+    class: 'card' + (hero ? ' hero' : '') + (critical ? ' critical' : '') + (open ? '' : ' quiet') + (on ? ' on' : ''),
     href: '#/ask/' + encodeURIComponent(ask.id),
+    'aria-current': on ? 'true' : null,
     dataset: { ask: ask.id, state: pending ? 'pending' : ask.state },
-  },
-    tile(ask),
-    h('div', { class: 'card-main' },
-      h('div', { class: 'card-meta' },
-        h('span', { class: 'who' }, i.name || i.id, h('span', { class: 'verified', title: 'Verified by your server: ' + (i.operator || '') }, seal())),
-        ask.topic ? h('span', { class: 'topic' }, ask.topic) : null,
-        h('span', { class: 'ago' }, ago(ask.updated || ask.created))),
-      h('div', { class: 'card-title' }, unbroken(cur.title)),
-      foot.some(Boolean) ? h('div', { class: 'card-foot' }, foot) : null));
+  }, hero ? [
+    h('div', { class: 'hero-top' }, face(ask), who, critical ? h('span', { class: 'tag' }, 'Urgent') : null, age),
+    title,
+    h('div', { class: 'hero-foot' }, h('div', null, foot, expiryNote(ask, 12)), key, h('span', { class: 'go', 'aria-hidden': 'true' }, icon('arrow'))),
+  ] : [
+    face(ask),
+    h('div', { class: 'card-main' }, title, foot, open ? expiryNote(ask, 12) : null),
+    h('div', { class: 'card-side' }, age, key),
+  ]);
 }
 
 // ---- The full view ----
@@ -213,14 +215,12 @@ function actionBlock(ask) {
   const t = humanType(ask.action.type);
   return h('section', { class: 'action' },
     h('div', { class: 'action-head' },
-      h('span', { class: 'action-icon' }, icon('approval')),
-      h('div', null,
-        h('h3', null, 'What you are approving'),
-        h('div', { class: 'action-type' }, t.verb),
-        t.system ? h('div', { class: 'action-system' }, 'in ', t.system) : null)),
+      h('h3', null, 'You are approving'),
+      h('div', { class: 'action-type' }, t.verb),
+      t.system ? h('div', { class: 'action-system' }, 'in ', t.system) : null),
     h('table', null, flatten(ask.action.params).map(([k, v]) => h('tr', null, h('th', { scope: 'row' }, k), h('td', null, v)))),
     h('div', { class: 'digest', title: ask.action.digest }, icon('lock'),
-      h('span', null, ask.assurance === 'A2' ? 'Your signature covers exactly this · ' : 'Bound to exactly this · ', h('code', null, String(ask.action.digest).replace(/^sha-256=/, '').slice(0, 10) + '…'))));
+      h('span', null, ask.assurance === 'A2' ? 'You sign exactly this · ' : 'Bound to exactly this · ', h('code', null, String(ask.action.digest).replace(/^sha-256=/, '').slice(0, 10) + '…'))));
 }
 
 function responsesBlock(ask, ctx) {
@@ -256,9 +256,8 @@ function recommendationCard(ask, cur, spec) {
   if (!rec) return null;
   const label = recommendationLabel(spec, rec);
   return h('section', { class: 'rec' },
-    h('div', { class: 'rec-label' }, icon('sparkle'), shortName(ask) + ' recommends'),
-    label ? h('div', { class: 'rec-value' }, label) : null,
-    rec.reason ? h('div', { class: 'reason' }, rec.reason) : null);
+    h('p', { class: 'rec-line' }, shortName(ask) + (label ? ' suggests ' : '’s advice'), label ? h('strong', { class: 'rec-value' }, label) : null),
+    rec.reason ? h('p', { class: 'reason' }, rec.reason) : null);
 }
 
 // Returns the scrolling body and the dock of actions pinned under it.
@@ -272,24 +271,22 @@ export function view(ask, ctx) {
   const k = kindOf(ask);
   const form = answerable ? answerForm(ask, cur, spec, ctx) : null;
 
-  const body = h('article', { class: 'ask k-' + k + (ask.mode === 'test' ? ' is-test' : '') },
+  const body = h('article', { class: 'ask' + (ask.urgency === 'critical' && answerable ? ' critical' : '') + (ask.mode === 'test' ? ' is-test' : '') },
     ask.mode === 'test' ? h('div', { class: 'test-banner' }, h('strong', null, 'TEST'), ' An answer here can never authorize a live action.') : null,
-    h('header', { class: 'ask-head' }, avatar(ask),
+    h('header', { class: 'ask-head' }, face(ask),
       h('div', { class: 'ask-from' },
-        h('div', { class: 'agent-name' }, i.name || i.id),
+        h('div', { class: 'says' }, h('strong', { class: 'agent-name' }, i.name || i.id), ' ' + (fu ? 'asks something more' : SAYS[k])),
         h('div', { class: 'agent-sub' },
           h('span', { class: 'verified', title: 'Your server authenticated this agent' }, seal(), i.operator || 'verified'),
           ask.topic ? h('span', { class: 'topic' }, ask.topic) : null))),
     ask.also_for && ask.also_for.length ? h('div', { class: 'also' }, 'Also asked by ', ask.also_for.map((a) => a.name || a.id).join(', '), '. One answer goes to all.') : null,
     fu ? h('details', { class: 'original' }, h('summary', null, h('span', null, 'Original: ' + ask.title), icon('down')), facts(ask.facts)) : null,
-    h('div', { class: 'eyebrow' }, icon(k), h('span', null, KIND[ask.kind] || ask.kind),
-      ask.urgency === 'critical' ? h('span', { class: 'tag critical' }, 'Critical') : null,
-      ask.urgency === 'low' ? h('span', { class: 'tag' }, 'Low priority') : null,
-      ask.assurance === 'A2' ? h('span', { class: 'tag key' }, authIcon(), AUTH === 'Face ID' ? 'Face ID' : 'Passkey') : null),
     h('h1', null, unbroken(cur.title)),
-    (st || ctx.pending || expiryNote(ask)) ? h('div', { class: 'meta' },
-      ctx.pending ? h('span', { class: 'pending' + (ctx.pending === 'Not sent' ? ' failed' : '') }, ctx.pending) : st ? h('span', { class: 'state s-' + ask.state }, st) : null,
-      expiryNote(ask)) : null,
+    h('div', { class: 'meta' },
+      ask.urgency === 'critical' ? h('span', { class: 'tag critical' }, 'Urgent') : null,
+      ask.urgency === 'low' ? h('span', null, 'When you have time') : null,
+      ctx.pending ? h('span', { class: 'pending' + (ctx.pending === 'Not sent' ? ' failed' : '') }, ctx.pending) : st && !fu ? h('span', { class: 'state s-' + ask.state }, st) : null,
+      expiryNote(ask)),
     // An approval shows what it authorizes before any button that signs it:
     // the passkey sheet can't show the action.
     actionBlock(ask),
@@ -315,6 +312,15 @@ function answerForm(ask, cur, spec, ctx) {
   const send = (btn, value, outcome = 'answered') => submit(btn, ask, cur, { outcome, value, standing_rule: rule.get() }, ctx);
   const inputs = h('div', { class: 'inputs' });
   const primaries = [];
+  // What an answer can carry but rarely does waits behind a small button, so
+  // the screen holds only the answer itself. A button gives way to its box.
+  const extras = h('div', { class: 'extras' });
+  const extra = (label, onclick, cls = '') => {
+    const b = h('button', { type: 'button', class: 'extra ' + cls }, icon('plus'), h('span', null, label));
+    b.addEventListener('click', () => { haptic(); onclick(); });
+    extras.append(b);
+    return b;
+  };
 
   const primary = (label, onclick, { ghost, glyph } = {}) => {
     const text = h('span', { class: 'btn-label' }, label);
@@ -327,7 +333,16 @@ function answerForm(ask, cur, spec, ctx) {
     return btn;
   };
   // Every answer can carry a note (value.text): answers are often nuanced.
-  const note = (placeholder = 'Add a note (optional)') => h('textarea', { rows: 2, placeholder, maxlength: 4000, 'aria-label': placeholder, class: 'note' });
+  let noteBox = null;
+  let noteOn = false;
+  let noteFits = true; // not while the answer is the person's own text already
+  const note = () => { noteBox = h('textarea', { rows: 2, placeholder: 'Your note', maxlength: 4000, 'aria-label': 'Your note', class: 'note', hidden: true }); return noteBox; };
+  const noteBtn = extra('Add a note', () => { noteOn = true; paintNote(); noteBox.focus(); });
+  const paintNote = (fits = noteFits) => {
+    noteFits = fits;
+    if (noteBox) noteBox.hidden = !noteOn || !fits;
+    noteBtn.hidden = !noteBox || noteOn || !fits;
+  };
   const withNote = (ta, v) => {
     const t = ta.value.trim();
     return t ? { ...(v || {}), text: t } : v;
@@ -366,16 +381,16 @@ function answerForm(ask, cur, spec, ctx) {
         btn.classList.toggle('idle', !o && sel !== OWN);
         // An option that needs its own text has its own box; every other
         // answer gets the shared note.
-        ta0.hidden = sel === OWN || !!(o && texts.has(o.id));
+        paintNote(sel !== OWN && !(o && texts.has(o.id)));
       };
       for (const o of opts) {
         const ta = o.text === 'required' ? h('textarea', { rows: 2, placeholder: 'Say what you’d like instead', maxlength: 4000, class: 'opt-text' }) : null;
         if (ta) texts.set(o.id, ta);
         const row = h('button', { type: 'button', class: 'option', role: 'radio', onclick: () => { if (sel !== o.id) haptic(); sel = o.id; paint(); if (ta) ta.focus(); } },
-          h('span', { class: 'radio', 'aria-hidden': 'true' }),
           h('span', { class: 'option-text' },
-            h('span', { class: 'option-label' }, o.label, o.id === recId ? h('span', { class: 'tag rec-tag' }, 'Recommended') : null),
-            o.description ? h('span', { class: 'desc' }, o.description) : null));
+            h('span', { class: 'option-label' }, o.label, o.id === recId ? h('span', { class: 'tag' }, 'Suggested') : null),
+            o.description ? h('span', { class: 'desc' }, o.description) : null),
+          h('span', { class: 'radio', 'aria-hidden': 'true' }, icon('check')));
         list.append(h('div', { class: 'option-wrap', dataset: { id: o.id } }, row, ta ? h('div', { class: 'option-more' }, ta) : null));
       }
       // The person's own answer, when none of the options says it.
@@ -384,10 +399,8 @@ function answerForm(ask, cur, spec, ctx) {
       // Never two rows that read the same: the Ask may offer its own "Something else".
       const dup = opts.some((o) => /^something else$/i.test(String(o.label).trim()));
       const ownRow = h('button', { type: 'button', class: 'option', role: 'radio', onclick: () => { if (sel !== OWN) haptic(); sel = OWN; paint(); own.focus(); } },
-        h('span', { class: 'radio', 'aria-hidden': 'true' }),
-        h('span', { class: 'option-text' },
-          h('span', { class: 'option-label' }, dup ? 'Type your own answer' : 'Something else'),
-          h('span', { class: 'desc' }, dup ? 'In your own words, instead of these' : 'None of these: type your own answer')));
+        h('span', { class: 'option-text' }, h('span', { class: 'option-label' }, dup ? 'Type your own answer' : 'Something else')),
+        h('span', { class: 'radio', 'aria-hidden': 'true' }, icon('check')));
       list.append(h('div', { class: 'option-wrap own', dataset: { id: OWN } }, ownRow, h('div', { class: 'option-more' }, own)));
       inputs.append(list, ta0);
       paint();
@@ -407,7 +420,7 @@ function answerForm(ask, cur, spec, ctx) {
       const recId = cur.recommendation && cur.recommendation.option;
       const boxes = (spec.options || []).map((o) => {
         const cb = h('input', { type: 'checkbox', value: o.id, checked: picked.has(o.id) });
-        return [cb, h('label', { class: 'option check-option' }, cb, h('span', { class: 'option-text' }, h('span', { class: 'option-label' }, o.label, o.id === recId ? h('span', { class: 'tag rec-tag' }, 'Recommended') : null), o.description ? h('span', { class: 'desc' }, o.description) : null))];
+        return [cb, h('label', { class: 'option check-option' }, cb, h('span', { class: 'option-text' }, h('span', { class: 'option-label' }, o.label, o.id === recId ? h('span', { class: 'tag' }, 'Suggested') : null), o.description ? h('span', { class: 'desc' }, o.description) : null))];
       });
       const ta = note();
       inputs.append(h('div', { class: 'options' }, boxes.map((b) => b[1])), ta);
@@ -478,8 +491,7 @@ function answerForm(ask, cur, spec, ctx) {
     case 'done': {
       // Typing here is an answer of its own, not a note on "I've done it":
       // once there is text, the button sends that text and says so.
-      const ta = note('Or type your own answer');
-      ta.setAttribute('aria-label', 'Your own answer, instead of I’ve done it');
+      const ta = h('textarea', { rows: 2, placeholder: 'Or type your own answer', maxlength: 4000, class: 'note', 'aria-label': 'Your own answer, instead of I’ve done it' });
       inputs.append(ta);
       const btn = primary('I’ve done it', (b) => {
         const t = ta.value.trim();
@@ -519,27 +531,33 @@ function answerForm(ask, cur, spec, ctx) {
     ownBtn.hidden = true;
     // "None of these" only where there are answers to choose from.
     const offered = type === 'confirm' || type === 'multi';
-    const toOwn = offered ? 'None of these fit? Type your own answer' : 'Answer in your own words';
+    const toOwn = 'In my own words';
     const back = offered ? 'Use the suggested answers' : { number: 'Enter a number', amount: 'Enter an amount', date: 'Pick a date', form: 'Fill in the form' }[type];
-    const link = h('button', { type: 'button', class: 'link own-switch' }, toOwn);
+    const link = extra(toOwn, () => setOwn(ownWrap.hidden), 'own-switch');
     const setOwn = (on) => {
       std.hidden = on;
       ownWrap.hidden = !on;
       ownBtn.hidden = !on;
       for (const b of stdPrimaries) b.hidden = on;
-      link.textContent = on ? back : toOwn;
+      link.lastChild.textContent = on ? back : toOwn;
+      link.classList.toggle('on', on);
+      paintNote(!on);
       pairing();
       if (on) own.focus();
     };
-    link.addEventListener('click', () => { haptic(); setOwn(ownWrap.hidden); });
-    inputs.replaceChildren(std, ownWrap, link);
+    inputs.replaceChildren(std, ownWrap);
   }
 
   const canRule = ANSWERABLE_KINDS.includes(ask.kind) || type === 'unknown';
+  if (canRule) {
+    const ruleBtn = extra('Make it a rule', () => { ruleBtn.hidden = true; rule.open(); });
+  }
+  paintNote();
   const hasInputs = inputs.childNodes.length > 0;
   const el = hasInputs || canRule ? h('section', { class: 'answer-wrap' },
-    h('h3', { class: 'label' }, 'Your answer'),
-    h('form', { class: 'answer', onsubmit: (e) => e.preventDefault() }, hasInputs ? inputs : null, canRule ? rule.el : null)) : null;
+    // Yes or no is in the dock, and a notice needs no answer: nothing to head.
+    type === 'confirm' || type === 'none' ? null : h('h3', { class: 'label' }, 'Your answer'),
+    h('form', { class: 'answer', onsubmit: (e) => e.preventDefault() }, hasInputs ? inputs : null, canRule ? rule.el : null, extras)) : null;
   const dockPrimary = h('div', { class: 'dock-primary' }, primaries);
   function pairing() { dockPrimary.classList.toggle('pair', primaries.filter((b) => !b.hidden).length > 1); }
   pairing();
@@ -551,17 +569,12 @@ function answerForm(ask, cur, spec, ctx) {
 }
 
 function standingRule(ask) {
-  const cb = toggle({ 'aria-label': 'Make this a standing rule' });
   const ta = h('textarea', { rows: 2, placeholder: 'From now on… (for example: always restart it above 90%)', maxlength: 1000, 'aria-label': 'The standing rule' });
-  const more = h('div', { class: 'standing-more', hidden: true }, ta);
-  cb.addEventListener('change', () => { more.hidden = !cb.checked; if (cb.checked) ta.focus(); });
+  const el = h('div', { class: 'standing', hidden: true }, ta, h('p', { class: 'desc' }, 'So ', shortName(ask), ' needn’t ask again about ', ask.topic || 'this', '.'));
   return {
-    el: h('div', { class: 'standing' },
-      h('label', { class: 'switch-row' },
-        h('span', { class: 'switch-text' }, h('span', null, 'Make this a standing rule'), h('span', { class: 'desc' }, 'So ', shortName(ask), ' needn’t ask again about ', ask.topic || 'this')),
-        cb),
-      more),
-    get: () => (cb.checked && ta.value.trim() ? { text: ta.value.trim() } : null),
+    el,
+    open: () => { el.hidden = false; ta.focus(); },
+    get: () => (ta.value.trim() ? { text: ta.value.trim() } : null),
   };
 }
 
@@ -596,9 +609,9 @@ function secondary(ask, cur, ctx) {
       h('button', { type: 'button', class: 'danger big', dataset: { sheetPrimary: '' }, onclick: (e) => submit(e.currentTarget, ask, cur, { outcome: 'declined', value: ta.value.trim() ? { text: ta.value.trim() } : null }, ctx).then(close) }, 'Decline')];
   });
   return h('div', { class: 'dock-secondary' },
-    h('button', { type: 'button', class: 'quiet', onclick: askBack }, icon('reply'), 'Ask back'),
-    h('button', { type: 'button', class: 'quiet', onclick: later }, icon('moon'), 'Later'),
-    h('button', { type: 'button', class: 'quiet', onclick: decline }, icon('x'), 'Decline'));
+    h('button', { type: 'button', class: 'quiet', onclick: askBack }, 'Ask back'),
+    h('button', { type: 'button', class: 'quiet', onclick: later }, 'Later'),
+    h('button', { type: 'button', class: 'quiet', onclick: decline }, 'Decline'));
 }
 
 // Called straight from a tap: for A2 the passkey prompt must start before

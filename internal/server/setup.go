@@ -217,15 +217,15 @@ func (s *Server) handleSetupPost(w http.ResponseWriter, r *http.Request) {
 var setupTmpl = template.Must(template.New("setup").Parse(`<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Set up Wavio</title>
 <style>` + pageCSS + `
 .steps{margin:22px 0 0;padding:0;list-style:none;counter-reset:s}
 .steps li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;font-size:15px;color:var(--ink2);margin:0 0 14px}
 .steps li::before{content:counter(s);flex:none;width:26px;height:26px;border-radius:13px;background:var(--fill);color:var(--ink);font-weight:650;font-size:14px;display:flex;align-items:center;justify-content:center}
 .steps strong{color:var(--ink)}
-a.go{display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:650;min-height:54px;border-radius:18px;background:var(--accent);color:#fff;margin-top:26px}
-.fixed{background:transparent;box-shadow:none;padding-left:4px;padding-right:4px;color:var(--ink2)}
+a.go{display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:600;min-height:56px;border-radius:28px;background:var(--accent);color:#fff;margin-top:26px}
+.fixed{background:transparent;padding-left:4px;padding-right:4px;color:var(--ink2)}
 </style></head><body><main>
 <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 24A9 9 0 0 1 24 24A9 9 0 0 0 42 24" fill="none" stroke="currentColor" stroke-width="6.4" stroke-linecap="round"/><circle cx="33" cy="24" r="3.6" fill="#0a84ff"/></svg>
 {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
