@@ -30,6 +30,7 @@ protocol than 2027-01, and a stricter one where it counts.
 | Free text hides inside the value | `note` and `other` | An agent can tell an answer from a remark |
 | `declined` means "will not answer" | "No, don't do it; drop it" | A "no" has to mean no |
 | Nothing says that an Ask changed while it was open | `revision`, and `409 changed` | Nobody agrees to a text that moved |
+| Standing rules are kept by the server, and agents look them up before asking | `always`: the lasting answer goes to the agent that asked, which writes it into its own instructions and says so | An agent should have one set of instructions, in one place |
 | Nobody says what silence means | `if_unanswered` | Silence should be a choice too |
 
 ## Attention
@@ -47,8 +48,8 @@ card, the other way round. It never authorizes anything that needs an approval.
 
 ## What goes
 
-Merging the Asks of different agents, `low` urgency, `escalate_after`, the `breakthrough` and
-offline-alert settings, `assurance` levels, action digests made by agents, delegated answers, the
+Standing rules on the server and their list in the app, merging the Asks of different agents,
+`low` urgency, `escalate_after`, the `breakthrough` and offline-alert settings, `assurance` levels, action digests made by agents, delegated answers, the
 `submitted` state, the push gateway API and UnifiedPush. Device keys for native apps move to an
 [annex](client-api.md#annex-device-keys-not-implemented) that nothing implements.
 
@@ -61,7 +62,11 @@ offline-alert settings, `assurance` levels, action digests made by agents, deleg
 4. An agent moves when it has no open 2027-01 approval, or withdraws it and asks again. A
    2027-01 `dedupe` counts as its `key`. If several open Asks share one, the most urgent holds it.
 5. A 2027-01 agent reads a `note` as `value.text`, and `other` as an answer of `{"text"}` alone.
-6. 2027-01 is retired when no agent uses it. After that, 2.0 only gains things for at least twelve
+6. Standing rules move to their agents. When an agent moves to 2.0, the server gives it each rule it
+   has saved for it, as a task with `always`. The agent writes it into its instructions and
+   resolves the task with `rule`. Only when it says `kept` does the server delete its copy. If it says
+   no, the person is told, and decides. Agents still on 2027-01 read their rules as before.
+7. 2027-01 is retired when no agent uses it and no rule is left on the server. After that, 2.0 only gains things for at least twelve
    months: nothing in it is removed or changes its meaning.
 
 ## Not settled yet
