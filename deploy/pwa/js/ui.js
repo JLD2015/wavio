@@ -50,16 +50,10 @@ export function sheet(title, build) {
     closed = true;
     wrap.classList.add('out');
     document.removeEventListener('keydown', onKey);
-    window.visualViewport?.removeEventListener('resize', lift);
     setTimeout(() => wrap.remove(), 260);
     if (prev && prev.isConnected) prev.focus({ preventScroll: true });
   };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
-  // Keep the sheet above the on-screen keyboard.
-  const lift = () => {
-    const vv = window.visualViewport;
-    wrap.style.setProperty('--kb', Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + 'px');
-  };
   wrap.firstChild.addEventListener('click', close);
   // Swipe down to close, as iOS sheets do, once the content is scrolled to its top.
   let y0 = null, t0 = 0, dy = 0;
@@ -83,7 +77,6 @@ export function sheet(title, build) {
   });
   append(panel, [h('button', { class: 'sheet-handle', type: 'button', 'aria-label': 'Close', onclick: close }), title ? h('h2', { class: 'sheet-title' }, title) : null, build(close)]);
   document.addEventListener('keydown', onKey);
-  window.visualViewport?.addEventListener('resize', lift);
   document.body.append(wrap);
   // Only a field the sheet can't do without brings up the keyboard; an optional
   // note would cover the choices under it.
