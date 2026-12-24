@@ -340,7 +340,9 @@ What an app renders: the fields the agent sent (Agent API, Ask), plus what the s
 | `facts` | Each with its `source` and `at`. A fact with `quote` is a third party's own words: show it as a quotation, never as the agent's, and never make its links tappable without the full address. Hide `sensitive` facts on the lock screen and in previews |
 | `recommendation` | Show it first, with its `reason` |
 | `action` | Section 7 |
-| `if_unanswered` | Show it beside the expiry. When it is absent, and always on approvals, say "If you don't answer, Otto does nothing" |
+| `if_unanswered` | Show it beside the expiry. On questions and requests without it, and always on approvals, say "If you don't answer, Otto does nothing" |
+| `always` | What the person wants to hold from now on, from an answer or a task, until the agent has dealt with it |
+| `made_under` | The version the Ask was made under. An approval made under `2027-01` also carries its `answer` and `action.digest`, and is shown, signed and sent as the [2027-01 Client API](../client-api.md), sections 6 and 7, says |
 | `deferred_until` | Put off by the person. Show these in their own group, "Later". They can still be answered early |
 | `follow_up` | In `input_required`, the agent's further question. Show it in place of the original, with the original above it. On an approval it brings more detail and facts, and the decision stays the same |
 | `responses` | Every answer so far, from every device |
@@ -377,12 +379,13 @@ PUT /client/v1/asks/{id}/responses/{response id}
 | `note` | The person's own words, up to 4,000 characters. Required with `other` and `question`; allowed with everything except `approved` |
 | `until` | With `deferred` only: when to ask again. It must be before `expires` |
 | `replaces` | On an approval that already has a response: the id of the latest one (below) |
-| `always` | Optional, up to 1,000 characters: what should hold from now on, in the person's own words. With `answered`, `other` or `declined`. On an approval only with `declined`: a lasting "no" is fine, a lasting "yes" is not (`422 invalid`) |
+| `always` | Optional, up to 1,000 characters: what should hold from now on, in the person's own words. With `answered`, `other` or `declined`. On an approval only with `declined`: a lasting "no" is fine, a lasting "yes" is not (`422 invalid`). Never on a `test` Ask (`422 invalid`): the app doesn't offer it there |
 | `signed`, `proof` | With `approved` only (section 7) |
 | `at` | When the person answered, in UTC, whole seconds |
 
 - The app makes the response id **when the person taps**, and keeps the request in an outbox
-  until the server answers. Send the same bytes however often you retry.
+  until the server answers. Send the same bytes however often you retry. Until then the card says
+  "Not sent yet", never "Approved" or "Declined".
 - `201` returns the updated Ask view; `200` means this response was already recorded.
 - `409 changed`: the Ask moved on after the person saw it. Keep what they typed, show what
   changed, and let them answer again. `declined`, `question` and `deferred` are accepted at any
@@ -403,20 +406,31 @@ answered in between, the reply is `409 already_answered` and the app shows the c
 `declined` needs no `replaces`: it always cancels an approval that was not used yet. "Latest"
 means last accepted by the server.
 
+On everything but an approval, the first answer stands until the agent asks a follow-up: another
+response, of any outcome, is refused with `409 already_answered`. `question` and `other` count as
+answers here; `deferred` doesn't.
+
 **Always.** Beside an answer, the app offers "From now on" and lets the person say what should
-hold. It goes to the agent that asked, which writes it into its own instructions (Agent API,
+hold. The box starts empty: the app never fills it from the Ask. It goes to the agent that asked, which writes it into its own instructions (Agent API,
 Answers that should last). The app keeps no list of rules. It shows on the card what became of
 the wish:
 
-- "Waiting for Otto to take this on", until the agent resolves the Ask;
-- "Otto now does this", with the words the agent kept (`resolution.rule.text`);
-- "Otto did not take this on", with the reason. Notify the person of this one.
+- "Waiting for Otto to take this on", until the agent resolves the Ask. The wish holds from now, so
+  offer "Change or end this" here too;
+- "Otto says it will follow this", with the person's words and the words the agent kept
+  (`resolution.rule.text`) one above the other, so that a wider rule shows. Offer "Change or end
+  this", which starts a task with `always` for the same agent, in this Ask's `topic`;
+- "Otto did not take this on", with the reason, when `kept` is `false` or the Ask expired without a
+  `rule`. Notify the person of this one (`rule_not_kept`).
 
 That is the agent's own word. The test is whether it asks again. So when a new Ask has a `previous`
-with `always`, the app says so at the top of the card: "You answered this for good on 8 December".
+with `always`, the app says at the top of the card: "On 8 December you said, from now on: …", with their
+words.
 
 **Later.** The Ask stays open, out of the badge count, and comes back as a notification at
 `until` (after quiet hours, if that falls inside them). Reminders then carry on as before.
+On an approval that has an answer and wasn't used, Later takes that answer back, and the Ask returns
+to `seen`.
 
 ## 7. Sign an approval
 
@@ -452,7 +466,11 @@ is the agent's claim. Approve works only once every row of the action has been o
 }
 ```
 
-`shown.follow_up` holds the `detail` and `facts` of the latest follow-up, or null. The format
+`shown.follow_up` holds the `detail` and `facts` of the latest follow-up, or null. Every member above
+is always present. Copy each value as the Ask view gave it; one the Ask view doesn't have is `null`,
+never left out or empty. Two values are the same when their RFC 8785 canonical forms are the same,
+and the same goes for the `action` in a `use`. A server refuses an Ask whose `action` holds an
+integer beyond 2^53 (`422 invalid`): send it as a string. The format
 has a name of its own, separate from the version of the protocol, so an old approval can still
 be checked after the protocol moves on.
 
@@ -478,8 +496,9 @@ be checked after the protocol moves on.
    verified.
 3. The signature (ES256, DER) over `authenticator_data || SHA-256(client_data_json)` is right
    for one of the person's active passkeys.
-4. Only then parse the bytes. Refuse a member that is unknown or appears twice, and any `format`
-   but the one above. Act only on the values inside.
+4. Only then parse the bytes. Refuse a member that appears twice anywhere, a missing or unknown
+   member in the object itself, in `shown` or in `shown.follow_up`, and any `format` but the one
+   above. Act only on the values inside.
 
 The server also compares every value with its own record of the Ask and the response, and
 refuses any difference (`422 bad_signature`). An unsigned `approved` is refused with
@@ -496,8 +515,11 @@ PUT /client/v1/tasks/{id}
  "title": "Find out why the November bill is higher", "detail": null}
 ```
 
-The app makes the id, so a task written on a plane is sent once. `always` is optional, as in an
-answer: a way to give an agent a rule, or to change or end one. It appears in the inbox as an
+The app makes the id, so a task written on a plane is sent once. `always` is optional: a
+way to give an agent a rule, or to change or end one. A task with `always` may go to any agent the
+person allows, also in a topic where that agent takes no other tasks. "Change or end this" copies the
+`topic` of its card. Started any other way, the app offers the topics of that agent's earlier Asks, and
+leaves `topic` out only if none of them had one. It appears in the inbox as an
 Ask of kind `task`. Say "Not picked up yet" until the agent touches it. The agent may ask back
 on the same card, and closes it by saying what it did. `DELETE /client/v1/tasks/{id}` cancels
 it, until the agent has used it (`409 used`).
@@ -552,29 +574,32 @@ Messages are encrypted to the browser (RFC 8291), so the push service sees only 
 timing. The service worker receives:
 
 ```json
-{"event": "ask", "ask": "01JF3Q8Z5W7G2K4M9P6R1T3V5X", "urgency": "normal", "counts": {"open": 2},
+{"event": "ask", "ask": "01JF3Q8Z5W7G2K4M9P6R1T3V5X", "revision": 1, "urgency": "normal", "counts": {"open": 2},
  "agent": "Otto (accounting)", "kind": "question", "title": "Close the Fernhill books for November?",
  "receipt": "https://inbox.fernhill.example/client/v1/receipts/<single-use token>"}
 ```
 
 | `event` | Meaning |
 | --- | --- |
-| `ask` | New, released after quiet hours, or back after "Later" |
+| `ask` | New, a follow-up, released after quiet hours, or back after "Later" |
 | `reminder` | Still waiting |
-| `closed` | Withdrawn or expired. Replace its notification with one that says so, and leave that showing |
+| `closed` | Withdrawn, expired, or an approval whose latest answer was `approved` and that was resolved `not_done` or `partly_done`. Replace its notification with one that says so, and leave that showing |
 | `unused` | An approval ran out before its agent used it |
+| `rule_not_kept` | The agent did not take on an `always` |
 
 - **Always show a notification.** A browser that receives a push without showing one may
   silently end the subscription. If notifications are allowed but there is no subscription,
   subscribe again, or tell the person that they stopped.
 - **Then send the receipt:** `POST` to the `receipt` address, with no token and no body. It works
   once, and sets `shown_at` on the Ask and `last_shown` on the device. "Sent" is not "shown".
-- Use the Ask id as the notification's `tag`, so a reminder replaces the first one.
+- Use the Ask id as the notification's `tag`, so a reminder replaces the first one, and set
+  `renotify: true` for `ask` and `reminder`, or the replacement makes no sound.
 - **Private Asks:** without `title` when the Ask is an approval or has a `sensitive` fact. The
   same goes for its follow-ups.
 - A push that fails is tried 3 more times. A person with no device to push to is a warning in
   the server's log.
-- A simple answer (`choice`, `done`, `none`) may be a button on the notification. An approval
+- A simple answer (`choice`, `done`, `none`) may be a button on the notification. It sends
+  the revision from the notification, never a newer one. An approval
   always opens the app.
 
 ## 11. Conformance

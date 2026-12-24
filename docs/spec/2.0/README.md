@@ -15,11 +15,12 @@ question is one durable **Ask** with a log that only grows, in the person's own 
 
 ## Conventions for both interfaces
 
-The key words MUST, SHOULD and MAY are used as in RFC 2119 and RFC 8174.
+The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119 and RFC 8174.
 
 - **Transport.** HTTPS only. Bodies are UTF-8 JSON (`Content-Type: application/json`), at most
   256 KiB. An approval is at most 64 KiB, because all of it is signed.
-- **Version.** Every request MUST send `HILP-Version`, and responses carry it too. A missing
+- **Version.** Every Agent API and Client API request MUST send `HILP-Version`, and the responses
+  carry it too. Discovery, sign-in, push receipts and `/healthz` don't need it. A missing
   header is refused with `400 version_required`, a version the server doesn't speak with
   `400 unsupported_version`. The final version string will be a date, as `2027-01` is. Until
   then this draft uses `2.0-draft`. The header is the only place the version appears: bodies
@@ -112,7 +113,7 @@ Act on `status` and `code`; `detail` is for people and logs.
 | 404 | `not_found` | No such object, or not yours |
 | 409 | `answered` | This `key` already has an answer waiting. The reply carries the Ask and the answer |
 | 409 | `key_in_use` | This `key` belongs to an open Ask of another kind, action or answer |
-| 409 | `already_answered` | The person already answered this approval; a new answer must say which one it replaces |
+| 409 | `already_answered` | There is an answer already. On an approval, a new one must say which it replaces |
 | 409 | `changed` | The Ask changed after the person saw it |
 | 409 | `used`, `not_used` | The Ask was already used; or an approval is being closed as done without a `use` |
 | 409 | `expired`, `closed`, `wrong_state`, `key_exists`, `conflict` | The object's state doesn't allow this |
@@ -124,5 +125,5 @@ Act on `status` and `code`; `detail` is for people and logs.
 ## Health
 
 `GET /healthz` is for an outside watcher. It fails when the server's scheduler has not run for
-2 minutes, or while a critical Ask has been released for 10 minutes and no device has shown or
-opened it. A dead server can't say that it is dead, so something else has to look.
+2 minutes, or while a critical Ask that isn't closed was released 10 minutes ago or more and no
+device has shown or opened it. A dead server can't say that it is dead, so something else has to look.
