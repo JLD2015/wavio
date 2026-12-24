@@ -212,7 +212,7 @@ with its reason, the title the change in plain words (for example "Make the inbo
 collapse like Mail's mailboxes?"), the evidence as `facts` (the HIG section, what native apps
 do, what is wrong now), and in `detail` what exactly would change and what it costs in lines.
 Attach no screenshot to the Ask; link its before-and-after pictures in
-`ops/notes/ui-ux/<YYYY-MM-DD>/` on GitHub in `detail`. `dedupe` `server/wavio-ui/<short-name>`, `expires` 21 days.
+`ops/notes/ui-ux/<YYYY-MM-DD>/` on GitHub in `detail`. `key` `server/wavio-ui/<short-name>`, `expires` 21 days.
 
 ### 5. Build and merge (live run; in a dry run, the diffs and screenshots only)
 

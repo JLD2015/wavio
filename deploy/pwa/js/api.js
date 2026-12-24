@@ -1,17 +1,19 @@
 // The Client API: discovery, OAuth 2.1 sign-in with PKCE, tokens, requests.
 // Used by the page and by the service worker, so no DOM here.
-import { kv, wipe } from './db.js';
+import { kv, asks, wipe } from './db.js';
 import { b64url, sha256, randomB64url } from './enc.js';
 
-export const VERSION = '2027-01';
+export const VERSION = '2.0-draft';
+const OLD = '2027-01'; // for an answer that an older version of the app left in the outbox
 const ORIGIN = self.location.origin;
 const BASE = new URL('../', import.meta.url).pathname; // "/app/"
 export const CLIENT_ID = ORIGIN + BASE + 'client.json';
 export const REDIRECT_URI = ORIGIN + BASE + 'callback';
 
 export class ApiError extends Error {
-  constructor(status, code, detail) {
+  constructor(status, code, detail, data) {
     super(detail || code || 'HTTP ' + status);
+    this.data = data || null;
     this.status = status;
     this.code = code;
   }
@@ -173,7 +175,16 @@ export async function signedIn() {
 
 // ---- Requests ----
 
-export async function call(method, path, body, { signal } = {}) {
+// What the app keeps is in the form of the protocol it was fetched in: after an
+// update that speaks another version, everything is fetched again.
+export async function settleVersion() {
+  if ((await kv.get('version')) === VERSION) return;
+  await asks.clear();
+  for (const k of ['cursor', 'settings', 'agents', 'devices', 'me']) await kv.del(k);
+  await kv.set('version', VERSION);
+}
+
+export async function call(method, path, body, { signal, old = false } = {}) {
   const cfg = await discover();
   const url = path.startsWith('http') ? path : cfg.client_api + path;
   let token = await accessToken();
@@ -183,7 +194,7 @@ export async function call(method, path, body, { signal } = {}) {
       signal,
       headers: {
         Authorization: 'Bearer ' + token,
-        'HILP-Version': VERSION,
+        'HILP-Version': old ? OLD : VERSION,
         Accept: 'application/json',
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       },
@@ -194,7 +205,7 @@ export async function call(method, path, body, { signal } = {}) {
     if (r.status === 401) { await kv.del('tokens'); throw new SignedOut(); }
     const text = await r.text();
     const data = text ? JSON.parse(text) : null;
-    if (!r.ok) throw new ApiError(r.status, data && data.code, data && (data.detail || data.title));
+    if (!r.ok) throw new ApiError(r.status, data && data.code, data && (data.detail || data.title), data);
     return { status: r.status, data };
   }
 }

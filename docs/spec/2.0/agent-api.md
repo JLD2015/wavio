@@ -1,7 +1,6 @@
 # HILP 2.0 Agent API, draft
 
-> **Draft: nothing runs this yet.** For what Wavio speaks today, see the
-> [2027-01 Agent API](../agent-api.md).
+> Wavio runs this. The version before it is the [2027-01 Agent API](../agent-api.md).
 
 This is how an agent asks a person something and reads the answer. It is made for agents that
 are **short scheduled runs**: ask in one run, read the answer in a later one, keep nothing open
@@ -92,7 +91,7 @@ words it. For the rest:
 
 | `answer.type` | Fields | `value` in the answer |
 | --- | --- | --- |
-| `choice` | `options`: 1 to 20 of `{id, label, description}` | `{"option": "<id>"}` |
+| `choice` | `options`: 1 to 20 of `{id, label, description}`. A `question` recommends one of them | `{"option": "<id>"}` |
 | `text` | `placeholder` | `{"text": "…"}` |
 | `amount` | `currency` (ISO 4217) | `{"amount": "1250.00", "currency": "USD"}` |
 | `done` | | `{"done": true}`. Check for yourself before you resolve |
@@ -112,7 +111,7 @@ options; and only then the two rows for an unanswered Ask.
 | Nothing open | `201` with the new Ask. If the key was used before, `previous` says how that ended: `{"id", "closed_as", "outcome", "value", "note", "always", "at"}`. To see it before you ask, `GET /agent/v1/asks?key=…&state=all`. A "no" survives the night: if nothing has changed, don't ask again |
 | An unanswered Ask | `200` with that Ask, unchanged. `differs: true` means your title, detail, facts or recommendation are not the same: send an `update` if they matter |
 | An unanswered Ask of lower urgency | `200`. Your text and your urgency are applied together, the revision rises, any deferral ends, and the person is notified |
-| An answer you haven't dealt with | `409 answered`, with the Ask and the answer. Act on it, then `resolve` |
+| An answer you haven't dealt with | `409 answered`, with the Ask and the answer. If its `used` is set, it was already spent: check what was done. Otherwise act on it, then `resolve` |
 | An acknowledged alert or notice of lower urgency | `201`: the old one closes as replaced, and the new one is pushed. A fire is news even if the smoke was read |
 | An open Ask of another kind, action, answer type or set of options | `409 key_in_use` |
 

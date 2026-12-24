@@ -1,7 +1,6 @@
 # HILP 2.0 Client API, draft
 
-> **Draft: nothing runs this yet.** For what Wavio speaks today, see the
-> [2027-01 Client API](../client-api.md).
+> Wavio runs this. The version before it is the [2027-01 Client API](../client-api.md).
 
 This is the interface between an app and an Inbox server. The reference client is a web app
 (PWA), served by the same server at `/app/`. An app finds the server, signs the person in,

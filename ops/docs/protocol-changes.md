@@ -23,23 +23,22 @@ The Wavio tasks have a seventh copy of the agent side in this repository, `ops/t
 and `ops/docs/asks.md` (agent `mira.server`, topics `server/wavio*`): change it in the same
 PR as the wavio change, the same way.
 
-`docs/spec/2.0/` is the draft of the next version, published on the website first (owner,
-2026-12-24: "For the new HILP protocol update the HILP website first. Don't change the app
-yet."). It is not a finding that the server, the app and the agents don't match it. Build none of
-it until he says so.
+There are two versions. **HILP 2.0** (`docs/spec/2.0/`, header `2.0-draft` until the owner picks its
+date) is what the server, the app and `ops/tools/wavio.py` run since 2026-12-24. **2027-01**
+(`docs/spec/`) is still spoken for agents that haven't moved, and gets fixes only: new things go in
+2.0. Retiring 2027-01 needs no agent left on it, and the owner's yes.
 
 ## Compatible or breaking
 
 - **Compatible** (the task decides it, within its own Permissions and limits): an addition that
   an existing agent and the installed app can ignore. That means a new optional field, a new
   endpoint, a new optional parameter, or a new error code on a new endpoint only. The spec
-  already says unknown fields are ignored (`docs/spec/README.md`, Conventions). It stays version
-  `2027-01`. It must not change what an existing field, endpoint or code means.
+  already says unknown fields are ignored (`docs/spec/README.md`, Conventions). It keeps its version. It must not change what an existing field, endpoint or code means.
 - **Breaking** (a **big** change: one Wavio question to the owner, leading with your
   recommendation, nothing built until he answers `yes`, built exactly as approved): anything
   else. That covers a removed or renamed field or endpoint, a changed meaning or default, a new
   required field, a new value in an enum that clients don't ignore, or a change to sign-in,
-  approvals and their A2 signatures, or who can see or answer what. A breaking change gets a
+  approvals and their signatures, or who can see or answer what. A breaking change gets a
   **new version** (`HILP-Version: YYYY-MM`). The server speaks the old and the new version side
   by side, and discovery lists both. The old version is retired only once all six agents and
   the app have moved, and only after another `yes` from him. The question says what each
@@ -59,9 +58,9 @@ it until he says so.
    `tools/wavio.py` must keep working against the server that is live now: it uses the new
    feature only when the server offers it (discovery, or a clean fallback on `404`/`400` with
    one line telling the run what is missing), and it stays standard library plus `curl`
-   (`cryptography` only for `verify`). Test it against a local `hilpd` built from the merged
-   `main`, both the new call and the old ones it touches (`ask`, `get`, `resolve`, `withdraw`,
-   `verify`). Each PR links the wavio PR.
+   (`cryptography` only for `check`). Test it against a local `hilpd` built from the merged
+   `main`, both the new call and the old ones it touches (`ask`, `get`, `use`, `resolve`, `withdraw`,
+   `check`), and run `python3 tools/check-vectors.py` in this repository. Each PR links the wavio PR.
 3. **Merge the agent side once the server is live.** If the change is compatible and the
    fallback works against the live server, the task that opened the six PRs merges them when
    their tests pass. Otherwise they stay open, and the code audit merges them after the deploy
@@ -79,7 +78,7 @@ it until he says so.
 ## Limits
 
 - At most **one protocol change a run**, and none in a run that also deploys a breaking one.
-- Never change who may answer, the A2 signature rules or authentication as a "compatible"
+- Never change who may answer, the rules for signing approvals or authentication as a "compatible"
   change. Never weaken a check to make an old agent pass. Never touch anything in the
   assistant repositories except `tools/wavio.py` and the shared core of `docs/wavio.md`. Never
   push to their `main` directly.

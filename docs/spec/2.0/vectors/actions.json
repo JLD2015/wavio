@@ -1,0 +1,21 @@
+{
+ "about": "Whether two actions of the same type are the same action (RFC 8785 canonical form of their params), as a `use` and a check of a signed approval must decide.",
+ "cases": [
+  {"name": "the same", "a": {"a":"1","b":[1,2]}, "b": {"a":"1","b":[1,2]}, "same": true},
+  {"name": "another order of members, other white space", "a": {"a":"1","b":{"x":true,"y":null}}, "b": { "b": {"y": null, "x": true}, "a": "1" }, "same": true},
+  {"name": "1, 1.0 and 1e0 are one number", "a": {"n":[1,1.0]}, "b": {"n":[1e0,1]}, "same": true},
+  {"name": "minus zero is zero", "a": {"n":-0.0}, "b": {"n":0}, "same": true},
+  {"name": "an escaped character is that character", "a": {"a":"\u0041\/"}, "b": {"a":"A/"}, "same": true},
+  {"name": "2^53 is still exact", "a": {"n":9007199254740992}, "b": {"n":9007199254740992}, "same": true},
+  {"name": "another order in a list", "a": {"a":[1,2]}, "b": {"a":[2,1]}, "same": false},
+  {"name": "a string is not a number", "a": {"n":"1"}, "b": {"n":1}, "same": false},
+  {"name": "true is not 1", "a": {"n":true}, "b": {"n":1}, "same": false},
+  {"name": "null is not absent", "a": {"a":"1","b":null}, "b": {"a":"1"}, "same": false},
+  {"name": "an empty object is not absent", "a": {"a":"1","b":{}}, "b": {"a":"1"}, "same": false},
+  {"name": "18420.50 USD and 18420.5 USD are other strings", "a": {"a":"18420.50 USD"}, "b": {"a":"18420.5 USD"}, "same": false},
+  {"name": "case counts", "a": {"Amount":"1"}, "b": {"amount":"1"}, "same": false},
+  {"name": "a composed and a decomposed letter differ", "a": {"a":"\u00e9"}, "b": {"a":"e\u0301"}, "same": false},
+  {"name": "nesting is not a dot", "a": {"payee.iban":"x"}, "b": {"payee":{"iban":"x"}}, "same": false},
+  {"name": "beyond 2^53 nothing is the same: send it as a string", "a": {"n":9007199254740993}, "b": {"n":9007199254740993}, "same": false}
+ ]
+}

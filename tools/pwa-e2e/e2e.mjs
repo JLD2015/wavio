@@ -86,11 +86,11 @@ hasNote(s, 'Only if nobody is posting');
 await open(ap); await d1.page.screenshot({ path: shots + '05-approval.png', fullPage: true });
 // An amount in a title never breaks across lines; the words around it still do.
 if (!(await d1.page.textContent('article.ask h1')).includes('falls by R\u00a016\u00a0350.')) throw new Error('the amount in the title can break');
-await note('Pay it from the Capitec account');
+// A yes from before HILP 2.0 can't be withheld by a note, so none is offered.
+if (await d1.page.isVisible('button:has-text("Add a note")')) throw new Error('a note is offered on an old approval');
 await d1.page.click(primary);
 await waiting(4);
 s = await state(ap); log('approval:', s.state, JSON.stringify(s.responses?.[0]?.value), 'assurance', s.responses?.[0]?.assurance, 'proof', s.responses?.[0]?.proof?.type);
-hasNote(s, 'Pay it from the Capitec account');
 
 await open(am); await d1.page.screenshot({ path: shots + '06-amount-test.png', fullPage: true });
 // Without set answers there is no "None of these": the link says what it does, and back.
@@ -188,7 +188,7 @@ await d1.page.waitForTimeout(1500);
 s = await state(od); log('own answer (done):', s.state, JSON.stringify(s.responses?.[0]?.value));
 if (JSON.stringify(s.responses?.[0]?.value) !== '{"text":"Scan my emails to find this invoice"}') throw new Error('done own answer wrong');
 
-// Request: ask back, with a standing rule on a later answer.
+// Request: ask back.
 await open(rq);
 // Sheets follow a finger down: a short drag springs back, a long one closes.
 await d1.cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });

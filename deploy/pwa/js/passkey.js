@@ -1,8 +1,7 @@
-// Assurance A2 in the web app: a passkey on the server's domain. The
-// WebAuthn challenge is the SHA-256 of the same canonical payload a native
-// app signs with its device key, so the signature binds the action digest,
-// the value, the mode and the response id.
-import { call, discover, VERSION } from './api.js';
+// The passkey on the server's domain: it signs approvals, vouches for devices
+// and signs the person in. The WebAuthn challenge is the SHA-256 of what is
+// signed.
+import { call, discover } from './api.js';
 import { b64url, unb64url, sha256, canonical } from './enc.js';
 
 export const supported = () => !!(window.PublicKeyCredential && navigator.credentials);
@@ -48,11 +47,11 @@ export async function register(opts, name) {
   return data;
 }
 
-// Sign a payload object. Synchronous up to navigator.credentials.get(), so
+// Sign exact bytes (a string, as UTF-8) or an object in canonical form. Synchronous up to navigator.credentials.get(), so
 // it can run straight from a tap.
 export function sign(payload, credentialIds = []) {
   return assertion({
-    challenge: sha256(canonical(payload)),
+    challenge: sha256(typeof payload === 'string' ? payload : canonical(payload)),
     rpId,
     userVerification: 'required',
     timeout: 120000,
@@ -76,14 +75,15 @@ function assertion(publicKey, signal) {
   }));
 }
 
-export function responsePayload(ask, principal, r) {
+// What an approval made under HILP 2027-01 signs.
+export function oldResponsePayload(ask, principal, r) {
   return {
     action_digest: ask.action ? ask.action.digest : null,
     agent: ask.agent,
     ask: ask.id,
     at: r.at,
     follow_up: r.follow_up || null,
-    hilp: VERSION,
+    hilp: '2027-01',
     mode: ask.mode,
     outcome: r.outcome,
     principal,
@@ -95,7 +95,7 @@ export function responsePayload(ask, principal, r) {
 }
 
 export const selfVerifyPayload = (device, principal) =>
-  ({ device, hilp: VERSION, principal, purpose: 'hilp.device.self-verify' });
+  ({ device, principal, purpose: 'hilp.device.self-verify' });
 
 export const verifyPayload = (device, keyId, principal) =>
-  ({ device, hilp: VERSION, key_id: keyId, principal, purpose: 'hilp.device.verify' });
+  ({ device, key_id: keyId, principal, purpose: 'hilp.device.verify' });

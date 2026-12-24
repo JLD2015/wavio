@@ -14,9 +14,17 @@ export async function putAsk(a, as = {}) {
   return JSON.parse(t);
 }
 
+// The same in HILP 2.0: the server makes the id.
+export async function putAsk2(a, as = {}) {
+  const r = await fetch(BASE + '/asks', { method: 'POST', headers: { Authorization: 'Bearer ' + (as.token || TOKEN), 'HILP-Version': '2.0-draft', 'Content-Type': 'application/json' }, body: JSON.stringify(a) });
+  const t = await r.text();
+  if (!r.ok) throw new Error(r.status + ' ' + t);
+  return JSON.parse(t);
+}
+
 // An agent's event on its Ask: resolve, follow_up, withdraw, update.
 export async function event(id, e, as = {}) {
-  const r = await fetch(BASE + '/asks/' + id + '/events', { method: 'POST', headers: { Authorization: 'Bearer ' + (as.token || TOKEN), 'HILP-Version': '2027-01', 'Content-Type': 'application/json' }, body: JSON.stringify({ id: ulid(), ...e }) });
+  const r = await fetch(BASE + '/asks/' + id + '/events', { method: 'POST', headers: { Authorization: 'Bearer ' + (as.token || TOKEN), 'HILP-Version': as.version || '2027-01', 'Content-Type': 'application/json' }, body: JSON.stringify({ id: ulid(), ...e }) });
   const t = await r.text();
   if (!r.ok) throw new Error(r.status + ' ' + t);
   return JSON.parse(t);

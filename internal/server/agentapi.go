@@ -44,11 +44,18 @@ func (s *Server) agentAuth(h agentHandler) http.Handler {
 		ag.Version = r.Header.Get("HILP-Version")
 		// An agent has moved to 2.0 once it has spoken it, and stays moved: one
 		// token can serve several programs, which move one by one.
-		if version != model.Version2 {
-			version = ag.Version
-		}
-		if now := s.now(); parseTS(seen).Before(now.Add(-time.Minute)) || version == model.Version2 && ag.Version == version {
-			s.db.ExecContext(r.Context(), `UPDATE agents SET last_seen = ?, version = ? WHERE id = ?`, ts(now), version, ag.ID)
+		if ag.Version == model.Version2 && version != model.Version2 {
+			if err := s.withTx(r.Context(), func(t *txn) error {
+				if _, err := t.ExecContext(t.ctx, `UPDATE agents SET last_seen = ?, version = ? WHERE id = ?`, ts(t.now), ag.Version, ag.ID); err != nil {
+					return err
+				}
+				return t.tellPrincipals(ag.ID) // the app offers more for an agent that moved
+			}); err != nil {
+				s.internal(w, err)
+				return
+			}
+		} else if now := s.now(); parseTS(seen).Before(now.Add(-time.Minute)) {
+			s.db.ExecContext(r.Context(), `UPDATE agents SET last_seen = ? WHERE id = ?`, ts(now), ag.ID)
 		}
 		h(w, r, &ag)
 	})

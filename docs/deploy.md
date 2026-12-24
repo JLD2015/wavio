@@ -35,8 +35,12 @@ docker compose exec hilpd hilpd setup-link                        # the first ac
 docker compose exec hilpd hilpd setup-link otto@fernhill.example  # another account, or a new password
 docker compose exec hilpd hilpd principal add sam@fernhill.example "Sam"   # or from the terminal
 docker compose exec hilpd hilpd principal totp sam@fernhill.example on    # recommended
-docker compose exec hilpd hilpd agent add otto.server@fernhill.example sam@fernhill.example "Otto (servers)"
+docker compose exec hilpd hilpd agent add --may-interrupt=no otto.server@fernhill.example sam@fernhill.example "Otto (servers)"
 ```
+
+`--may-interrupt` says whether the agent's critical Asks come through that person's quiet hours.
+`agent add` and `agent grant` need it, because it is the person's choice: ask them. They can change it
+in the app, under Settings, Agents.
 
 `agent add` prints the agent's token once: store it as a secret of the agent's environment
 (`HILP_TOKEN`), with the server's URL (`HILP_URL`). Other commands: `hilpd agent list`,

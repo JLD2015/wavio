@@ -22,13 +22,13 @@ const TEXT = new Set(['.html', '.css', '.js', '.svg', '.webmanifest', '.txt', '.
 // The published standard: each version's folder under docs/ and under the
 // site, then its pages in reading order (source, page name, sidebar label).
 const VERSIONS = [
-  { docs: 'spec/2.0', site: 'spec', name: '2.0', badge: '2.0 · Draft', pages: [
+  { docs: 'spec/2.0', site: 'spec', name: '2.0', badge: '2.0 · Current', pages: [
     ['README.md', 'index.html', 'Overview and conventions'],
     ['agent-api.md', 'agent-api.html', 'Agent API'],
     ['client-api.md', 'client-api.html', 'Client API'],
     ['changes.md', 'changes.html', 'What changes'],
   ] },
-  { docs: 'spec', site: 'spec/2027-01', name: '2027-01', badge: '2027-01 · Current', pages: [
+  { docs: 'spec', site: 'spec/2027-01', name: '2027-01', badge: '2027-01 · Older', pages: [
     ['README.md', 'index.html', 'Overview and conventions'],
     ['agent-api.md', 'agent-api.html', 'Agent API'],
     ['client-api.md', 'client-api.html', 'Client API'],

@@ -1,8 +1,8 @@
 # HILP 2.0, draft
 
-> **This is a draft of the next version, and nothing runs it yet.** Wavio speaks
-> [2027-01](../README.md): build against that today. What is different, and how agents and
-> apps move over, is in [What changes](changes.md).
+> **Wavio runs this**, server and app, beside [2027-01](../README.md). It stays a draft until its
+> version string is a date: small names may still change. What is different, and how agents
+> and apps move over, is in [What changes](changes.md).
 
 HILP lets a program ask a person something and act on the answer. An agent asks once and
 stops; the person answers when it suits them; the agent reads the answer in a later run. Every
@@ -121,6 +121,13 @@ Act on `status` and `code`; `detail` is for people and logs.
 | 415 | `unsupported_media_type` | Not `application/json` |
 | 422 | `invalid`, `unsupported_extension`, `idempotency_mismatch`, `signature_required`, `bad_signature`, `bad_challenge`, `bad_credential` | Readable, but not valid |
 | 500, 503 | `internal`, `unavailable` | Retry later with backoff |
+
+## Test vectors
+
+[`vectors/approvals.json`](vectors/approvals.json) holds signed approvals to accept and to refuse,
+each with its reason. [`vectors/actions.json`](vectors/actions.json) holds pairs of actions that are,
+or aren't, the same. A check of a signature or an action isn't finished until it agrees with all
+of them.
 
 ## Health
 

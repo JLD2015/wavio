@@ -1,10 +1,10 @@
 // HILP service worker: the app shell offline, Web Push, notification taps.
 // A classic script (not a module) so every browser with Web Push runs it.
-const VERSION = 'hilp-pwa-21';
+const VERSION = 'hilp-pwa-22';
 const BASE = new URL('./', self.registration.scope).pathname; // "/app/"
 const SHELL = [
   '', 'index.html', 'app.css', 'manifest.webmanifest',
-  'js/app.js', 'js/api.js', 'js/ask.js', 'js/db.js', 'js/enc.js', 'js/icons.js', 'js/passkey.js', 'js/push.js', 'js/sync.js', 'js/ui.js', 'js/whats-new.js',
+  'js/app.js', 'js/api.js', 'js/ask.js', 'js/db.js', 'js/enc.js', 'js/icons.js', 'js/passkey.js', 'js/push.js', 'js/sync.js', 'js/task.js', 'js/ui.js', 'js/whats-new.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/badge-96.png',
 ].map((p) => BASE + p);
 
@@ -47,7 +47,7 @@ self.addEventListener('push', (e) => {
   const reminder = d.event === 'reminder';
   const { title, body } = notificationText(d, critical, reminder);
   e.waitUntil(Promise.all([
-    self.registration.showNotification(title, {
+    shown(d, title, {
       body,
       tag: d.ask || 'hilp',
       renotify: true,
@@ -62,6 +62,13 @@ self.addEventListener('push', (e) => {
   ]));
 });
 
+// Show it, then tell the server that it was shown: until then, the server
+// counts it as not seen by anyone.
+async function shown(d, title, options) {
+  await self.registration.showNotification(title, options);
+  if (d.receipt) await fetch(d.receipt, { method: 'POST', credentials: 'omit' }).catch(() => {});
+}
+
 // The agent withdrew the Ask (it no longer needs an answer), or it expired:
 // replace its notification and update the badge. The replacement stays on
 // screen: Safari counts a push whose notification is closed at once as a
@@ -70,8 +77,9 @@ self.addEventListener('push', (e) => {
 // back on. The app closes these replacements the next time it opens.
 async function closeAsk(d, open) {
   const tag = d.ask || 'hilp';
-  await self.registration.showNotification(d.agent || 'Wavio', {
-    body: d.title ? 'No longer needed: ' + d.title : 'No longer needed. Nothing to do.',
+  const why = { answered: 'Answered', resolved: 'Done', expired: 'Expired' }[d.closed_as] || 'No longer needed';
+  await shown(d, d.agent || 'Wavio', {
+    body: d.title ? why + ': ' + d.title : why + '. Nothing to do.',
     tag, silent: true, renotify: false,
     icon: BASE + 'icons/icon-192.png', badge: BASE + 'icons/badge-96.png', data: { ask: d.ask || null, closed: true },
   });
@@ -96,7 +104,11 @@ const KIND_TEXT = {
   alert: 'Sent you an alert',
 };
 
+// Something the person said didn't take: worth a notification of its own.
+const FAILED_TEXT = { unused: 'Did not use your approval in time', rule_not_kept: 'Did not take on what you want from now on' };
+
 function notificationText(d, critical, reminder) {
+  if (FAILED_TEXT[d.event]) return { title: d.agent || 'Wavio', body: d.agent ? FAILED_TEXT[d.event] + (d.title ? ': ' + d.title : '') : 'An agent ' + FAILED_TEXT[d.event].replace(/^D/, 'd') };
   if (!d.agent && d.title) return { title: critical ? 'Wavio: urgent' : 'Wavio', body: (reminder ? 'Reminder: ' : '') + d.title };
   if (!d.agent) {
     return {

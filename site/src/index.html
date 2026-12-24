@@ -313,7 +313,7 @@ curl https://inbox.example/agent/v1/asks/01JF3Q8Z…/events \
 <span class="c-c"># 201: pay, once.
 # 200, replayed: you were here before. Check, don't pay.
 # 409: late, withdrawn, changed or used. Don't pay.</span></code></pre>
-        <p class="listing-note">HILP 2.0, a draft. Wavio runs <a href="{{specUrl}}2027-01/">{{protocolVersion}}</a> today.</p>
+        <p class="listing-note">HILP 2.0, as {{name}} runs it.</p>
       </div>
     </div>
     <div class="cols low" style="margin-top:clamp(64px,8vw,110px)">
@@ -327,7 +327,7 @@ curl https://inbox.example/agent/v1/asks/01JF3Q8Z…/events \
 <!-- ============ The next version ============ -->
 <section class="section tight" id="next">
   <div class="wrap">
-    <div class="rule reveal"><span class="label">HILP 2.0 · Draft</span><h2 class="mid">The next version. <span>Fewer parts, and stricter about yes.</span></h2></div>
+    <div class="rule reveal"><span class="label">HILP 2.0</span><h2 class="mid">What’s new. <span>Fewer parts, and stricter about yes.</span></h2></div>
     <div class="cols three-up">
       <div class="reveal"><h3>A yes works once</h3><p>The agent spends your approval the moment before it acts. A crash, a retry or a second agent can’t spend it again.</p></div>
       <div class="reveal"><h3>You sign what you read</h3><p>Your signature covers the action and every word on the card. If the card changes first, you are asked again.</p></div>
@@ -336,7 +336,7 @@ curl https://inbox.example/agent/v1/asks/01JF3Q8Z…/events \
       <div class="reveal"><h3>Two fields to ask</h3><p>A key and a title make a question. Asking again finds the same card, and a “no” is remembered.</p></div>
       <div class="reveal"><h3>You can start, too</h3><p>Hand an agent a task from the same inbox. It asks when something is missing, and tells you when it’s done.</p></div>
     </div>
-    <p class="next-note reveal">This is a published draft. {{name}} itself still runs {{protocolVersion}}, the version to build against today. <a class="more" href="{{specUrl}}changes.html">See what changes <span class="arr">→</span></a></p>
+    <p class="next-note reveal">{{name}} runs it today, and still speaks {{protocolVersion}} with agents that haven’t moved. <a class="more" href="{{specUrl}}changes.html">See what changed <span class="arr">→</span></a></p>
   </div>
 </section>
 
@@ -345,10 +345,10 @@ curl https://inbox.example/agent/v1/asks/01JF3Q8Z…/events \
   <div class="wrap">
     <div class="rule reveal"><span class="label">The standard</span><h2 class="mid">Published in full. <span>Free to implement.</span></h2></div>
     <div class="rows">
-      <a class="row reveal" href="{{specUrl}}"><h3>Overview</h3><p>HILP 2.0, draft: the messages, the outcomes and the states every Ask moves through.</p><span class="arr">→</span></a>
-      <a class="row reveal" href="{{specUrl}}agent-api.html"><h3>Agent API</h3><p>HILP 2.0, draft: how an agent asks, reads the answer, spends it and closes the loop.</p><span class="arr">→</span></a>
-      <a class="row reveal" href="{{specUrl}}client-api.html"><h3>Client API</h3><p>HILP 2.0, draft: how an app signs in, syncs an inbox, answers, and signs with a passkey.</p><span class="arr">→</span></a>
-      <a class="row reveal" href="{{specUrl}}2027-01/"><h3>{{protocolVersion}}</h3><p>The version {{name}} runs today, complete with both APIs. Build against this one.</p><span class="arr">→</span></a>
+      <a class="row reveal" href="{{specUrl}}"><h3>Overview</h3><p>HILP 2.0: the messages, the outcomes and the states every Ask moves through.</p><span class="arr">→</span></a>
+      <a class="row reveal" href="{{specUrl}}agent-api.html"><h3>Agent API</h3><p>HILP 2.0: how an agent asks, reads the answer, spends it and closes the loop.</p><span class="arr">→</span></a>
+      <a class="row reveal" href="{{specUrl}}client-api.html"><h3>Client API</h3><p>HILP 2.0: how an app signs in, syncs an inbox, answers, and signs with a passkey.</p><span class="arr">→</span></a>
+      <a class="row reveal" href="{{specUrl}}2027-01/"><h3>{{protocolVersion}}</h3><p>The version before it, complete with both APIs. {{name}} still speaks it.</p><span class="arr">→</span></a>
     </div>
   </div>
 </section>
@@ -394,10 +394,10 @@ curl https://inbox.example/agent/v1/asks/01JF3Q8Z…/events \
       <details><summary>Do I need to install an app from a store?</summary><p>No. The app is a web app that installs to your home screen from the browser, on iPhone, Android and desktop. It works offline, sends push notifications and uses the passkeys already on your device.</p></details>
       <details><summary>Which agents can use it?</summary><p>Any agent that can make an HTTPS request. It is designed for agents that run on a schedule: they ask in one run and read the answer at the start of the next, so nothing has to stay connected. Agents that stay running can wait for an answer too.</p></details>
       <details><summary>How does an agent know an approval is real?</summary><p>Your device signs the exact action with a passkey, unlocked by Face ID or your fingerprint. The server checks the signature, and the agent can check it again before it acts. An agent that moves money should keep its own record of which passkeys are yours, so that it doesn’t have to take the server’s word for it.</p></details>
-      <details><summary>What happens when an agent asks at 3 in the morning?</summary><p>It waits. Asks are held until your quiet hours end, and only what your own settings call critical is allowed through.</p></details>
+      <details><summary>What happens when an agent asks at 3 in the morning?</summary><p>It waits. Asks are held until your quiet hours end, and only a critical Ask from an agent you let interrupt comes through.</p></details>
       <details><summary>Does it bridge to Slack or email?</summary><p>No, on purpose. An answer is only as strong as the weakest path it can arrive by, so there is one path: from the agent, to your server, to your app.</p></details>
       <details><summary>Is the protocol really open?</summary><p>Yes. The specification covers both sides: how agents ask and how apps answer. You can build your own server or your own app from it.</p></details>
-      <details><summary>What is HILP 2.0?</summary><p>HILP, the Human-In-the-Loop Protocol, is what {{name}} speaks. 2.0 is its next version, published as a draft: approvals that work once, a signature over everything you read, and less for an agent to get wrong. Nothing runs it yet. {{name}} runs {{protocolVersion}}.</p></details>
+      <details><summary>What is HILP 2.0?</summary><p>HILP, the Human-In-the-Loop Protocol, is what {{name}} speaks. 2.0 is its current version: approvals that work once, a signature over everything you read, and less for an agent to get wrong. {{name}} runs it, and still speaks the one before it, {{protocolVersion}}.</p></details>
     </div>
   </div>
 </section>

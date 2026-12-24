@@ -102,7 +102,7 @@ night has work** read what it needs, in full:
     connectors beyond the others', its prompt in the form `ops/README.md` (*Adding a task*)
     gives.
   - **If it is refused or saved switched off**, only the owner can switch it on: keep the old one
-    running and send one Wavio request (dedupe `server/wavio-review/schedule/<task>`) with
+    running and send one Wavio request (key `server/wavio-review/schedule/<task>`) with
     `https://claude.ai/code/routines/<new id>` and what it changes and why, in one line. The next
     run that finds it enabled deletes the old one. The window starts when the new schedule is in
     force. These requests don't count as the week's proposal.
@@ -169,7 +169,7 @@ Compare every `ops/tasks/*.md`, every scheduled task whose prompt names one, and
 - **A new task:** read its file, add it to the roster (`ops/review/metrics.md`, *Adding a task*),
   and measure it from its first run. Its first **two** runs are baseline only: no experiments.
 - **A file without a working scheduled task, or the reverse:** recreate a missing or broken one by
-  step 7a; otherwise note it. A task that missed two due runs: one alert (dedupe
+  step 7a; otherwise note it. A task that missed two due runs: one alert (key
   `server/wavio-review/roster/<task>`).
 - **A removed task:** set its open experiments to `superseded` (Notes: `task removed`), keep its
   rows, and drop it from the roster.
@@ -190,14 +190,14 @@ known only now is a new row with `kind` `late`.
 
 From outside: `/healthz` answers, `/app/` loads, `https://wavio.dev` answers, and after a deploy the
 live `sw.js` `VERSION` matches `main` (or the code audit's notes say why not). If the app is down,
-one alert (dedupe `server/wavio-review/live-down`) and carry on. Never fix it.
+one alert (key `server/wavio-review/live-down`) and carry on. Never fix it.
 
 ### 5. What could be better?
 
 For each run measured tonight, judge its notes, whole PR, checks and Asks against its task file, as
 the best lead engineer and product designer would. Start where the numbers are worst:
 
-1. **Did it finish, safely?** Anything outside its *Permissions* is also an alert (dedupe
+1. **Did it finish, safely?** Anything outside its *Permissions* is also an alert (key
    `server/wavio-review/guard/<task>/<what>`).
 2. **Did the owner like what it asked him?** His own words are the best evidence there is.
 3. **Did its changes stick**, or did a later run revert, redo or fix them?
@@ -281,7 +281,7 @@ Short is not the goal by itself: keep whatever a run needs to do the job safely 
 
 What the *Fixed core* protects, or a change you can't measure, goes to him as one Wavio question, at
 most one a week: options `yes`, `no`, `change` (`"text": "required"`), your recommendation, the
-evidence as `facts`, the exact before and after in `detail`, `dedupe`
+evidence as `facts`, the exact before and after in `detail`, `key`
 `server/wavio-review/proposal/<short-name>`. Never apply it before he says yes.
 
 ### 9. Tell him in the app
@@ -305,6 +305,6 @@ email address. Push to `main` (`Wavio review YYYY-MM-DD`). No summary in Wavio.
 ### 11. If something can't be reached
 
 - **Baserow:** measure and write notes, but judge and start nothing. Second night in a row: one
-  alert (dedupe `server/wavio-review/baserow`).
+  alert (key `server/wavio-review/baserow`).
 - **GitHub or Wavio:** change nothing, send one alert (by email if Wavio is the one down,
   `ops/docs/asks.md`), and stop.

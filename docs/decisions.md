@@ -124,3 +124,29 @@ each. Each can be revisited while the protocol is a draft.
   passkey (before, it revoked it, which would have made signing in again with it impossible);
   removing a device from another one still revokes it. Compatible: a new grant, endpoint and
   optional parameter; the password flow and native apps are unchanged.
+
+# HILP 2.0 (2026-12-24)
+
+Built on the owner's word: "Now I'd like you to go and update wavio to be compliant with HILP 2.0."
+What changed in the protocol, and why, is in [`docs/spec/2.0/changes.md`](spec/2.0/changes.md).
+How this server and app do it, where the text left room:
+
+- **Both versions, one inbox.** The `HILP-Version` header picks the version of each request. An
+  Ask keeps the one it was made under (`made_under`). Whatever is read in the other version is
+  translated: a 2.0 `note` is `value.text` to a 2027-01 agent, and `other` is `{"text"}` alone. A
+  2027-01 approval is shown, signed and checked the 2027-01 way until it closes. So agents move
+  one at a time.
+- **An agent has moved once it has spoken 2.0**, and stays moved, because one token can serve
+  several programs. Only then does the app offer it tasks.
+- **An agent says at `agent add` whether it may interrupt** (`--may-interrupt=yes|no`, no default). For
+  agents that were there before, it follows the person's old `breakthrough` setting.
+- **An approval works only after every line of its action was on the screen.** The app watches both
+  ends of each row. A tap before that goes to the first line not yet seen.
+- **`POST /asks` on a used key** answers `409 answered` with `used` set, so a run that died after
+  `use` learns it from the first call it makes.
+- **A `rule` in `resolve` where there was no wish is refused** (`422`): an agent can't claim that
+  the person gave it a standing instruction.
+- **`/healthz` fails while a critical Ask has reached nobody for 10 minutes**, as the text says, so
+  the outside watcher now also reports a phone that went quiet.
+- **Test vectors** are made by `go test ./internal/server -run Vectors -update` and checked by every
+  test run; `tools/check-vectors.py` checks them against the agents' helper.

@@ -1,11 +1,23 @@
 {
- "id": "2026-12-24-typing",
+ "id": "2026-12-24-hilp-2",
  "date": "2026-12-24",
- "title": "What’s fixed",
+ "title": "What’s new",
  "items": [
   {
-   "title": "Typing your own answer no longer makes the page jump",
-   "detail": "Wavio now brings the box into view above the keyboard, with the send button right under it, and both stay put while you scroll."
+   "title": "Every approval is signed",
+   "detail": "Wavio draws the Approve button itself, and it works once you have seen every line you approve. Write what should be different and it goes back as a change, with nothing approved. You can change your mind until the agent uses your answer."
+  },
+  {
+   "title": "“From now on” goes to the agent",
+   "detail": "It replaces standing rules. The agent writes what you said into its own instructions and tells you when it has."
+  },
+  {
+   "title": "Later means later",
+   "detail": "What you put off moves to its own group and comes back when you said."
+  },
+  {
+   "title": "You choose who may interrupt",
+   "detail": "Under Settings, Agents, you decide which agents’ urgent alerts come through quiet hours."
   }
  ]
 }

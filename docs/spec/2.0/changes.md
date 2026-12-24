@@ -5,8 +5,8 @@ later by a run that keeps nothing open, and an Inbox that is the person's own. I
 parts than 2027-01, and is stricter where it counts. Its text is about as long, because it says more
 about what to do when something goes wrong.
 
-> **Status: draft.** No server, app or agent speaks 2.0 yet, Wavio's included. Wavio runs
-> [2027-01](../README.md).
+> **Status:** Wavio's server and app run 2.0 since December 2026, and still speak
+> [2027-01](../README.md) with the agents that haven't moved.
 
 ## Approvals
 
@@ -76,8 +76,6 @@ Standing rules on the server and their list in the app, merging the Asks of diff
 ## Not settled yet
 
 - **The version string.** It will be a date. `2.0-draft` holds its place.
-- **Test vectors**, failing cases included, come with the final text. Don't treat a signature
-  check as finished without them.
 - **Small names.** A few error codes, addresses and field names here may still change.
 - **After 2.0**, as additions: headings, lists and tables in `detail`, one attachment, and a door
   for agents that speak MCP.
