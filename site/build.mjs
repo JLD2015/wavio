@@ -4,11 +4,11 @@
 // 1. Copies site/src, filling in the {{tokens}} from site/brand.json. The
 //    product's name and links live only in brand.json, so a rename is a
 //    one-file change.
-// 2. Publishes the standard: renders the specification in docs/spec (the
-//    PAGES below) to site/dist/spec/, so the website always carries the
+// 2. Publishes the standard: renders each version of the specification in
+//    docs/spec (VERSIONS below) to site/dist/spec/, so the website always carries the
 //    same text as the repository.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, copyFileSync, statSync, existsSync } from 'node:fs';
-import { dirname, extname, join, basename } from 'node:path';
+import { dirname, extname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { render } from './md.mjs';
 
@@ -19,14 +19,24 @@ const docs = process.env.DOCS_DIR || join(root, '..', 'docs');   // DOCS_DIR: bu
 const brand = JSON.parse(readFileSync(join(root, 'brand.json'), 'utf8'));
 const TEXT = new Set(['.html', '.css', '.js', '.svg', '.webmanifest', '.txt', '.xml']);
 
-// The published standard, in reading order: source under docs/, page name
-// under /spec/, and the label in the sidebar.
-const PAGES = [
-  { file: 'spec/README.md', page: 'index.html', label: 'Overview and conventions' },
-  { file: 'spec/agent-api.md', page: 'agent-api.html', label: 'Agent API' },
-  { file: 'spec/client-api.md', page: 'client-api.html', label: 'Client API' },
-  { file: 'spec/push-gateway.md', page: 'push-gateway.html', label: 'Push gateway API' },
+// The published standard: each version's folder under docs/ and under the
+// site, then its pages in reading order (source, page name, sidebar label).
+const VERSIONS = [
+  { docs: 'spec/2.0', site: 'spec', name: '2.0', badge: '2.0 · Draft', pages: [
+    ['README.md', 'index.html', 'Overview and conventions'],
+    ['agent-api.md', 'agent-api.html', 'Agent API'],
+    ['client-api.md', 'client-api.html', 'Client API'],
+    ['changes.md', 'changes.html', 'What changes'],
+  ] },
+  { docs: 'spec', site: 'spec/2027-01', name: '2027-01', badge: '2027-01 · Current', pages: [
+    ['README.md', 'index.html', 'Overview and conventions'],
+    ['agent-api.md', 'agent-api.html', 'Agent API'],
+    ['client-api.md', 'client-api.html', 'Client API'],
+    ['push-gateway.md', 'push-gateway.html', 'Push gateway API'],
+  ] },
 ];
+// Addresses that were published before, and where they went.
+const MOVED = { 'spec/push-gateway.html': '2027-01/push-gateway.html' };
 
 const missing = new Set();
 const fill = (text, extra = {}) => text.replace(/\{\{(\w+)\}\}/g, (m, key) => {
@@ -49,34 +59,47 @@ rmSync(out, { recursive: true, force: true });
 })('');
 
 // ---- The specification ----
-const pages = PAGES.filter((p) => existsSync(join(docs, p.file)));
+const pages = VERSIONS.flatMap((v) => v.pages.map(([file, page, label]) => ({ v, file: `${v.docs}/${file}`, url: `${v.site}/${page}`, label })))
+  .filter((p) => existsSync(join(docs, p.file)));
 if (!pages.length) {
   console.warn('No specification found in docs/spec: the /spec/ pages were not built.');
 } else {
   const template = readFileSync(join(src, '_spec.html'), 'utf8');
-  const byFile = new Map(pages.map((p) => [basename(p.file), p.page === 'index.html' ? './' : p.page]));
+  const byFile = new Map(pages.map((p) => [p.file, p]));
+  const folder = (url) => url.replace(/index\.html$/, '');
+  // The address of one page as seen from another.
+  const from = (p, q) => folder(posix.relative(posix.dirname(p.url), q.url)) || './';
   // Links between the documents stay inside the site; links to anything
   // else in the repository go to the repository.
-  const link = (file) => (href) => {
+  const link = (p) => (href) => {
     if (/^(https?:|mailto:|#)/.test(href)) return href;
     const [path, hash = ''] = href.split('#');
-    const name = basename(path);
-    if (!path.includes('/') && byFile.has(name)) return byFile.get(name) + (hash ? '#' + hash : '');
-    const parts = (dirname(file) + '/' + path).split('/').reduce((a, p) => (p === '..' ? a.slice(0, -1) : p === '.' || !p ? a : [...a, p]), []);
-    return `${brand.repoUrl}/blob/main/docs/${parts.join('/')}${hash ? '#' + hash : ''}`;
+    const target = posix.join(posix.dirname(p.file), path);
+    const to = byFile.has(target) ? from(p, byFile.get(target)) : `${brand.repoUrl}/blob/main/${posix.join('docs', target)}`;
+    return to + (hash ? '#' + hash : '');
   };
-  mkdirSync(join(out, 'spec'), { recursive: true });
-  pages.forEach((p, n) => {
-    const { html, title, headings } = render(readFileSync(join(docs, p.file), 'utf8'), link(p.file));
+  for (const p of pages) {
+    const { html, title, headings } = render(readFileSync(join(docs, p.file), 'utf8'), link(p));
     const toc = headings.filter((h) => h.level === 2).map((h) => `<li><a href="#${h.id}">${h.text}</a></li>`).join('');
-    const sidebar = pages.map((q) => `<li><a href="${q.page === 'index.html' ? './' : q.page}"${q === p ? ' aria-current="page"' : ''}>${q.label}</a>${q === p && toc ? `<ul>${toc}</ul>` : ''}</li>`).join('');
-    const next = pages[n + 1];
-    const pager = next ? `<a class="next" href="${next.page}"><small>Next</small>${next.label}</a>` : '';
-    writeFileSync(join(out, 'spec', p.page), fill(template, {
-      title: title || p.label, content: html, sidebar, pager, path: p.page === 'index.html' ? '' : p.page,
-      source: `${brand.repoUrl}/blob/main/docs/${p.file}`,
+    const own = pages.filter((q) => q.v === p.v);
+    const sidebar = own.map((q) => `<li><a href="${from(p, q)}"${q === p ? ' aria-current="page"' : ''}>${q.label}</a>${q === p && toc ? `<ul>${toc}</ul>` : ''}</li>`).join('');
+    // The same page in the other version, or that version's overview.
+    const versions = VERSIONS.map((v) => {
+      const theirs = pages.filter((q) => q.v === v);
+      const q = theirs.find((t) => posix.basename(t.url) === posix.basename(p.url)) || theirs[0];
+      return q ? `<a href="${from(p, q)}"${v === p.v ? ' aria-current="true"' : ''}>${v.badge}</a>` : '';
+    }).join('');
+    const next = own[own.indexOf(p) + 1];
+    const pager = next ? `<a class="next" href="${from(p, next)}"><small>Next</small>${next.label}</a>` : '';
+    mkdirSync(dirname(join(out, p.url)), { recursive: true });
+    writeFileSync(join(out, p.url), fill(template, {
+      title: title || p.label, content: html, sidebar, versions, pager, path: folder(p.url), specVersion: p.v.name,
+      root: '../'.repeat(p.url.split('/').length - 1), source: `${brand.repoUrl}/blob/main/docs/${p.file}`,
     }));
-  });
+  }
+  for (const [old, to] of Object.entries(MOVED)) {
+    writeFileSync(join(out, old), `<!doctype html><meta charset="utf-8"><title>Moved</title><meta http-equiv="refresh" content="0; url=${to}"><link rel="canonical" href="${to}"><a href="${to}">This page has moved</a>\n`);
+  }
   console.log(`Published ${pages.length} specification pages.`);
 }
 
