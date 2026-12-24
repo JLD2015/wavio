@@ -139,7 +139,7 @@ Ask content); the run notes are built from it.
 - **Answers.** `python3 ops/tools/wavio.py me`, then `open --topic server/wavio-app`
   (`ops/docs/asks.md`, Every run). Note each answer once: `yes` is approved for building; `no`
   is recorded as declined (don't propose it again for 6 months without new evidence);
-  `change` is approved as he changed it, if it is clear, otherwise ask once more. Resolve each
+  `other` is approved as he worded it, if it is clear, otherwise ask once more. Resolve each
   Ask you have noted.
 - **Which run.** The first Sunday of the month (the day is 1 to 7): the monthly review, steps
   2 to 6. Any other Sunday: only step 4 (what is left of this month's list, and what he has
@@ -172,7 +172,7 @@ source with its date.
   (for example agent-approval tools, push-approval authenticators, on-call and incident apps,
   mobile inbox apps): what they have that people value, and just as much what they leave out
   and why. Copy nothing that isn't already earning its keep elsewhere.
-- **The owner's own feedback.** His notes and `change` answers on `server/wavio-app` Asks,
+- **The owner's own feedback.** His notes and `other` answers on `server/wavio-app` Asks,
   and anything in the code audit's run notes that points at the product, not the code.
 
 ### 3. Decide (monthly review)
@@ -192,8 +192,8 @@ Work out, as the best product lead would, what you would change. In this order:
 Drop anything `docs/decisions.md` settled or he declined in the last 6 months, unless the
 evidence is new (say what). Make the month's list, most valuable first, and mark each item
 **do** or **big** (*Permissions*, Big changes). The **do** items you build (step 4). Each
-**big** one goes to him as **one Wavio question**, at most 4 a month: `kind` `question`, topic `server/wavio-app`, options `yes`,
-`no` and `change` (`"text": "required"`), a recommendation with its reason, the title the
+**big** one goes to him as **one Wavio question**, at most 4 a month: `kind` `question`, topic `server/wavio-app`, options `yes`
+and `no`, a recommendation with its reason, the title the
 change in plain words with its category (for example "Cut the digest setting? Nobody has used
 it in 90 days"), the evidence as `facts` with their sources, and in `detail` what exactly
 would be built or removed, what the agents or the installed app would notice, and what it

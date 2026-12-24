@@ -148,7 +148,7 @@ Keep a running log in the scratchpad (never secrets).
   can't get it, send a Wavio alert and stop.
 - **Wavio.** `python3 ops/tools/wavio.py me` must answer `mira.server@daltoncollective.com`. Then
   `open --topic server/wavio-review`: act once on each answer and resolve it. `yes`: make it
-  tonight, as an experiment if it can be measured. `change`: the same, as he worded it, if clear.
+  tonight, as an experiment if it can be measured. `other`: the same, as he worded it, if clear.
   `no`: a line in `ops/notes/task-review/declined.md` (date, proposal, his words), never raised
   again without new evidence.
 - **Is there work?** Since the period start (step 3), did any of these happen?
@@ -280,7 +280,7 @@ Short is not the goal by itself: keep whatever a run needs to do the job safely 
 ### 8. What only the owner can change
 
 What the *Fixed core* protects, or a change you can't measure, goes to him as one Wavio question, at
-most one a week: options `yes`, `no`, `change` (`"text": "required"`), your recommendation, the
+most one a week: options `yes` and `no`, your recommendation, the
 evidence as `facts`, the exact before and after in `detail`, `key`
 `server/wavio-review/proposal/<short-name>`. Never apply it before he says yes.
 
