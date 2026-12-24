@@ -13,7 +13,7 @@
   --float: 0 12px 40px -8px rgba(11, 11, 15, .22), 0 0 0 .5px rgba(11, 11, 15, .08);
   --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
   --ease: cubic-bezier(.32, .72, 0, 1);
-  --pad: 22px; --kb: 0px; --left: 0px;
+  --pad: 22px; --vv-h: 100dvh; --vv-top: 0px; --left: 0px;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -263,6 +263,16 @@ header.nav {
 
 /* ---- One Ask ---- */
 
+/* As tall as what can be seen, keyboard or not: the text scrolls between the
+   bar and the answer, and neither ever moves. */
+.ask-pane { position: fixed; top: var(--vv-top); left: var(--left); right: 0; height: var(--vv-h); display: flex; flex-direction: column; }
+.ask-pane header.nav { position: absolute; left: 0; }
+.ask-pane main.pushed {
+  flex: 1; min-height: 0; width: 100%; max-width: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  padding-left: max(var(--pad), calc(50% - 320px + var(--pad))); padding-right: max(var(--pad), calc(50% - 320px + var(--pad)));
+  scroll-padding-top: calc(var(--safe-top) + 68px); scroll-padding-bottom: 38px;
+}
+
 .test-banner { padding: 11px 16px; border-radius: 16px; background: var(--warn-soft); color: var(--warn); font-size: .86rem; margin-bottom: 18px; }
 .ask-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
 .ask-from { min-width: 0; line-height: 1.3; }
@@ -367,7 +377,7 @@ details.original .facts { padding: 6px 0 8px; }
 
 /* The dock: what a tap will do, always in reach of the thumb. */
 .dock {
-  position: fixed; left: var(--left); right: 0; bottom: var(--kb); z-index: 8; padding: 26px var(--pad) calc(6px + max(var(--safe-bottom), 6px));
+  position: relative; z-index: 8; margin-top: -26px; padding: 26px var(--pad) calc(6px + max(var(--safe-bottom), 6px));
   background: linear-gradient(color-mix(in srgb, var(--bg) 0%, transparent), var(--bg) 26px); pointer-events: none;
 }
 .dock-inner { max-width: calc(640px - 2 * var(--pad)); margin: 0 auto; display: flex; flex-direction: column; gap: 4px; pointer-events: auto; }
@@ -389,13 +399,14 @@ html.kb-open .dock-secondary { display: none; }
 
 /* ---- Sheets ---- */
 
-.sheet-wrap { position: fixed; inset: 0; z-index: 50; }
-.sheet-back { position: absolute; inset: 0; background: rgba(0, 0, 0, .42); animation: fade .28s both; }
+.sheet-wrap { position: fixed; top: var(--vv-top); left: 0; right: 0; height: var(--vv-h); z-index: 50; }
+.sheet-back { position: absolute; inset: -100vh 0; background: rgba(0, 0, 0, .42); animation: fade .28s both; }
 .sheet {
-  position: absolute; left: 0; right: 0; bottom: var(--kb, 0px); max-width: 520px; margin: 0 auto; max-height: calc(100dvh - var(--safe-top) - 40px - var(--kb, 0px)); overflow-y: auto;
+  position: absolute; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; max-height: calc(100% - var(--safe-top) - 40px); overflow-y: auto;
   background: var(--raised); border-radius: 34px 34px 0 0; padding: 6px var(--pad) calc(20px + var(--safe-bottom));
   display: flex; flex-direction: column; gap: 14px; animation: sheet-in .42s var(--ease) both; transition: transform .3s var(--ease);
 }
+html.kb-open .sheet { padding-bottom: 14px; max-height: calc(100% - var(--safe-top) - 8px); }
 .sheet-wrap.out .sheet { animation: sheet-out .26s ease-in both; }
 .sheet-wrap.out .sheet-back { animation: fade .26s reverse both; }
 .sheet-handle { width: 100%; min-height: 24px; height: 24px; background: none; border-radius: 0; padding: 0; }
@@ -511,7 +522,7 @@ a.cell:active { background: var(--fill-2); }
   .side .card.on:not(.hero) { background: var(--fill); border-color: transparent; }
   .side .card.on:not(.hero) + .card { border-color: transparent; }
   .side .card.hero.on { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5.5px var(--dot); }
-  .pane { margin-left: var(--left); }
+  .pane:not(.ask-pane) { margin-left: var(--left); }
   .pane.idle { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--ink-2); }
   .pane.idle .mark { width: 88px; height: 88px; color: var(--fill-2); }
   .side + .pane .back { visibility: hidden; }

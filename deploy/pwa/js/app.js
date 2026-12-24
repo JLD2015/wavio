@@ -72,18 +72,37 @@ window.addEventListener('hashchange', () => route());
 // iOS only shows :active styles when a touch listener exists.
 document.addEventListener('touchstart', () => {}, { passive: true });
 
-// Lift the dock and sheets above the on-screen keyboard, and get the tab
-// bar out of its way.
+// The on-screen keyboard. Safari shortens the visible part of the page and
+// slides it over a page that keeps its size, so an Ask and a sheet take the
+// visible part's own height and place: what is fixed in them can't move while
+// the person scrolls, and the send button sits on the keyboard.
 if (window.visualViewport) {
   const vv = window.visualViewport;
-  const lift = () => {
-    const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-    document.documentElement.style.setProperty('--kb', kb + 'px');
-    document.documentElement.classList.toggle('kb-open', kb > 80);
+  const root_ = document.documentElement;
+  const fit = () => {
+    const open = window.innerHeight - vv.height > 80;
+    root_.classList.toggle('kb-open', open);
+    root_.style.setProperty('--vv-h', open ? vv.height + 'px' : '100dvh');
+    root_.style.setProperty('--vv-top', open ? vv.offsetTop + 'px' : '0px');
   };
-  vv.addEventListener('resize', lift);
-  vv.addEventListener('scroll', lift);
+  vv.addEventListener('resize', () => { fit(); reveal(); });
+  vv.addEventListener('scroll', fit);
 }
+
+// Bring the box being typed in between the bar and the send button, with the
+// answer it belongs to when both fit. Nothing moves if it is in view already.
+function reveal(behavior = 'smooth') {
+  const el = document.activeElement;
+  const main = el && el.matches('textarea, input') && el.closest('.ask-pane main');
+  if (!main) return;
+  const room = { top: main.getBoundingClientRect().top + parseFloat(getComputedStyle(main).scrollPaddingTop), bottom: main.getBoundingClientRect().bottom - 38 };
+  let r = (el.closest('.option-wrap, .amount, .cell') || el).getBoundingClientRect();
+  if (r.height > room.bottom - room.top) r = el.getBoundingClientRect();
+  const by = r.bottom > room.bottom ? r.bottom - room.bottom : Math.min(0, r.top - room.top);
+  if (Math.abs(by) > 1) main.scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : behavior });
+}
+document.addEventListener('focusin', () => requestAnimationFrame(() => reveal()));
+document.addEventListener('input', () => reveal('auto')); // the box grows with the text
 
 let online = true;
 let statusText = '';
@@ -523,7 +542,7 @@ async function askScreen(id) {
   const list = lastTab === 'history' ? '#/history' : '#/';
   mount(root,
     side ? h('aside', { class: 'side' }, side.frame) : null,
-    h('div', { class: 'pane' }, navBar(list, lastTab === 'history' ? 'Done' : 'Waiting', navTitle, more), main, dockSlot));
+    h('div', { class: 'pane ask-pane' }, navBar(list, lastTab === 'history' ? 'Done' : 'Waiting', navTitle, more), main, dockSlot));
 
   // The others in line. What can wait until there is time is never pushed on
   // someone who is answering what can't.
@@ -537,9 +556,6 @@ async function askScreen(id) {
   cameUp = false;
   let isLow = false;
   more.addEventListener('click', async () => { skipped.add(id); advance((await others(isLow))[0]); });
-  // The page ends where the dock begins, however tall the dock is.
-  const fit = () => { const d = dockSlot.firstElementChild; main.style.paddingBottom = ((d ? d.offsetHeight : 0) + 28) + 'px'; };
-  const ro = window.ResizeObserver ? new ResizeObserver(fit) : null;
   let seenSent = false;
   const refresh = async () => {
     if (side) await side.refresh();
@@ -559,7 +575,8 @@ async function askScreen(id) {
     await renderStatus();
     const deviceNames = Object.fromEntries(((await kv.get('devices')) || []).map((d) => [d.id, d.name]));
     // Don't redraw under the person's fingers: only when the Ask changed.
-    const key = a.version + '|' + a.state + '|' + (pend || '');
+    // Being marked as seen, by this very screen, is no change.
+    const key = a.version + '|' + (a.state === 'seen' ? 'delivered' : a.state) + '|' + (pend || '');
     if (holder.dataset.v === key) return;
     holder.dataset.v = key;
     const v = askView(a, {
@@ -578,8 +595,6 @@ async function askScreen(id) {
     });
     holder.replaceChildren(v.body);
     dockSlot.replaceChildren(...(v.dock ? [v.dock] : []));
-    if (ro) { ro.disconnect(); if (v.dock) ro.observe(v.dock); }
-    fit();
     navTitle.textContent = agentName(a);
     if (!seenSent && a.state === 'delivered') {
       seenSent = true;
@@ -587,8 +602,7 @@ async function askScreen(id) {
     }
   };
   // The agent's name appears in the bar once the header scrolls under it.
-  const onScroll = () => { if (!navTitle.isConnected) return window.removeEventListener('scroll', onScroll); navTitle.classList.toggle('show', window.scrollY > 56); };
-  window.addEventListener('scroll', onScroll, { passive: true });
+  main.addEventListener('scroll', () => navTitle.classList.toggle('show', main.scrollTop > 56), { passive: true });
   current = { refresh };
   return refresh();
 }

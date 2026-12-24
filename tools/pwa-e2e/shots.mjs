@@ -106,7 +106,7 @@ await shot('inbox');
 
 await open(restart);
 await shot('question');
-await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+await page.evaluate(() => document.querySelector('.ask-pane main').scrollTo(0, 1e5));
 await shot('question-answer');
 await page.click('.option-wrap:not(.own) .option:has-text("Something else")');
 await page.fill('.option-wrap.on textarea', 'Restart at 10:15, after the journals are posted');
@@ -114,7 +114,7 @@ await page.locator('.option-wrap.on textarea').blur();
 await page.click('button:has-text("Make it a rule")');
 await page.fill('.standing textarea', 'Never restart ERPNext while someone is signed in');
 await page.locator('.standing textarea').blur();
-await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+await page.evaluate(() => document.querySelector('.ask-pane main').scrollTo(0, 1e5));
 await shot('question-other');
 await page.click('button:has-text("Later")');
 await page.waitForTimeout(500);
@@ -134,7 +134,7 @@ await toList();
 
 await open(pay);
 await shot('approval');
-await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+await page.evaluate(() => document.querySelector('.ask-pane main').scrollTo(0, 1e5));
 await shot('approval-answer');
 await page.click('button:has-text("Decline")');
 await page.waitForTimeout(500);
@@ -190,7 +190,7 @@ await shot('history');
 await page.click(`a[data-ask="${pay.id}"]`);
 await page.waitForSelector('article.ask');
 await page.waitForTimeout(600);
-await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+await page.evaluate(() => document.querySelector('.ask-pane main').scrollTo(0, 1e5));
 await shot('approval-done');
 await page.click('.back');
 

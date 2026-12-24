@@ -337,7 +337,7 @@ function answerForm(ask, cur, spec, ctx) {
   let noteOn = false;
   let noteFits = true; // not while the answer is the person's own text already
   const note = () => { noteBox = h('textarea', { rows: 2, placeholder: 'Your note', maxlength: 4000, 'aria-label': 'Your note', class: 'note', hidden: true }); return noteBox; };
-  const noteBtn = extra('Add a note', () => { noteOn = true; paintNote(); noteBox.focus(); });
+  const noteBtn = extra('Add a note', () => { noteOn = true; paintNote(); noteBox.focus({ preventScroll: true }); });
   const paintNote = (fits = noteFits) => {
     noteFits = fits;
     if (noteBox) noteBox.hidden = !noteOn || !fits;
@@ -359,7 +359,7 @@ function answerForm(ask, cur, spec, ctx) {
       const btn = primary('Choose an answer', (b) => {
         if (sel === OWN) {
           const t = texts.get(OWN).value.trim();
-          if (!t) { texts.get(OWN).focus(); toast('Type your answer first.'); return; }
+          if (!t) { texts.get(OWN).focus({ preventScroll: true }); toast('Type your answer first.'); return; }
           send(b, { text: t });
           return;
         }
@@ -367,7 +367,7 @@ function answerForm(ask, cur, spec, ctx) {
         if (!o) { list.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Choose an answer first.'); return; }
         const ta = texts.get(o.id) || ta0;
         const text = ta.value.trim();
-        if (o.text === 'required' && !text) { ta.focus(); toast('Add the text this option needs.'); return; }
+        if (o.text === 'required' && !text) { ta.focus({ preventScroll: true }); toast('Add the text this option needs.'); return; }
         send(b, text ? { option: o.id, text } : { option: o.id });
       });
       const paint = () => {
@@ -386,7 +386,7 @@ function answerForm(ask, cur, spec, ctx) {
       for (const o of opts) {
         const ta = o.text === 'required' ? h('textarea', { rows: 2, placeholder: 'Say what you’d like instead', maxlength: 4000, class: 'opt-text' }) : null;
         if (ta) texts.set(o.id, ta);
-        const row = h('button', { type: 'button', class: 'option', role: 'radio', onclick: () => { if (sel !== o.id) haptic(); sel = o.id; paint(); if (ta) ta.focus(); } },
+        const row = h('button', { type: 'button', class: 'option', role: 'radio', onclick: () => { if (sel !== o.id) haptic(); sel = o.id; paint(); if (ta) ta.focus({ preventScroll: true }); } },
           h('span', { class: 'option-text' },
             h('span', { class: 'option-label' }, o.label, o.id === recId ? h('span', { class: 'tag' }, 'Suggested') : null),
             o.description ? h('span', { class: 'desc' }, o.description) : null),
@@ -398,7 +398,7 @@ function answerForm(ask, cur, spec, ctx) {
       texts.set(OWN, own);
       // Never two rows that read the same: the Ask may offer its own "Something else".
       const dup = opts.some((o) => /^something else$/i.test(String(o.label).trim()));
-      const ownRow = h('button', { type: 'button', class: 'option', role: 'radio', onclick: () => { if (sel !== OWN) haptic(); sel = OWN; paint(); own.focus(); } },
+      const ownRow = h('button', { type: 'button', class: 'option', role: 'radio', onclick: () => { if (sel !== OWN) haptic(); sel = OWN; paint(); own.focus({ preventScroll: true }); } },
         h('span', { class: 'option-text' }, h('span', { class: 'option-label' }, dup ? 'Type your own answer' : 'Something else')),
         h('span', { class: 'radio', 'aria-hidden': 'true' }, icon('check')));
       list.append(h('div', { class: 'option-wrap own', dataset: { id: OWN } }, ownRow, h('div', { class: 'option-more' }, own)));
@@ -427,7 +427,7 @@ function answerForm(ask, cur, spec, ctx) {
       primary('Send', (b) => {
         const v = { options: boxes.filter((x) => x[0].checked).map((x) => x[0].value) };
         const needs = (spec.options || []).some((o) => o.text === 'required' && v.options.includes(o.id));
-        if (needs && !ta.value.trim()) { ta.focus(); toast('Add the text your choice needs.'); return; }
+        if (needs && !ta.value.trim()) { ta.focus({ preventScroll: true }); toast('Add the text your choice needs.'); return; }
         send(b, withNote(ta, v));
       }, { glyph: 'send' });
       break;
@@ -438,7 +438,7 @@ function answerForm(ask, cur, spec, ctx) {
       if (rec && rec.text) ta.value = rec.text;
       inputs.append(ta);
       primary('Send', (b) => {
-        if (!ta.value.trim()) { ta.focus(); return; }
+        if (!ta.value.trim()) { ta.focus({ preventScroll: true }); return; }
         send(b, { text: ta.value.trim() });
       }, { glyph: 'send' });
       break;
@@ -462,7 +462,7 @@ function answerForm(ask, cur, spec, ctx) {
       inputs.append(h('label', { class: 'amount' }, h('span', { class: 'currency' }, spec.currency || ''), inp), ta);
       primary('Send', (b) => {
         const v = inp.value.replace(/[\s,]/g, '');
-        if (!/^\d+(\.\d{1,4})?$/.test(v)) { inp.focus(); toast('Enter an amount like 1250.00'); return; }
+        if (!/^\d+(\.\d{1,4})?$/.test(v)) { inp.focus({ preventScroll: true }); toast('Enter an amount like 1250.00'); return; }
         send(b, withNote(ta, { amount: v, currency: spec.currency }));
       }, { glyph: 'send' });
       break;
@@ -473,7 +473,7 @@ function answerForm(ask, cur, spec, ctx) {
       const ta = note();
       inputs.append(inp, ta);
       primary('Send', (b) => {
-        if (!inp.value) { inp.focus(); return; }
+        if (!inp.value) { inp.focus({ preventScroll: true }); return; }
         send(b, withNote(ta, { date: inp.value }));
       }, { glyph: 'send' });
       break;
@@ -525,7 +525,7 @@ function answerForm(ask, cur, spec, ctx) {
     const stdPrimaries = primaries.slice();
     const ownBtn = primary('Send my answer', (b) => {
       const t = own.value.trim();
-      if (!t) { own.focus(); toast('Type your answer first.'); return; }
+      if (!t) { own.focus({ preventScroll: true }); toast('Type your answer first.'); return; }
       send(b, { text: t });
     }, { glyph: 'send' });
     ownBtn.hidden = true;
@@ -543,7 +543,7 @@ function answerForm(ask, cur, spec, ctx) {
       link.classList.toggle('on', on);
       paintNote(!on);
       pairing();
-      if (on) own.focus();
+      if (on) own.focus({ preventScroll: true });
     };
     inputs.replaceChildren(std, ownWrap);
   }
@@ -573,7 +573,7 @@ function standingRule(ask) {
   const el = h('div', { class: 'standing', hidden: true }, ta, h('p', { class: 'desc' }, 'So ', shortName(ask), ' needn’t ask again about ', ask.topic || 'this', '.'));
   return {
     el,
-    open: () => { el.hidden = false; ta.focus(); },
+    open: () => { el.hidden = false; ta.focus({ preventScroll: true }); },
     get: () => (ta.value.trim() ? { text: ta.value.trim() } : null),
   };
 }
@@ -583,7 +583,7 @@ function secondary(ask, cur, ctx) {
   const askBack = () => sheet('Ask ' + shortName(ask) + ' a question', (close) => {
     const ta = h('textarea', { rows: 3, placeholder: 'What do you need to know first?', maxlength: 4000, autofocus: true });
     return [ta, h('button', { type: 'button', class: 'primary big', dataset: { sheetPrimary: '' }, onclick: (e) => {
-      if (!ta.value.trim()) { ta.focus(); return; }
+      if (!ta.value.trim()) { ta.focus({ preventScroll: true }); return; }
       submit(e.currentTarget, ask, cur, { outcome: 'question', value: { text: ta.value.trim() } }, ctx).then(close);
     } }, icon('reply'), 'Ask')];
   });
