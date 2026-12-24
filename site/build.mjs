@@ -8,6 +8,7 @@
 //    docs/spec (VERSIONS below) to site/dist/spec/, so the website always carries the
 //    same text as the repository.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, copyFileSync, statSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, extname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { render } from './md.mjs';
@@ -37,6 +38,10 @@ const VERSIONS = [
 ];
 // Addresses that were published before, and where they went.
 const MOVED = { 'spec/push-gateway.html': '2027-01/push-gateway.html' };
+
+// In the addresses of the stylesheet and the script, so that a browser never
+// shows a new page with the look it kept of an old one.
+brand.build = createHash('sha256').update(readFileSync(join(src, 'styles.css'))).update(readFileSync(join(src, 'app.js'))).digest('hex').slice(0, 8);
 
 const missing = new Set();
 const fill = (text, extra = {}) => text.replace(/\{\{(\w+)\}\}/g, (m, key) => {

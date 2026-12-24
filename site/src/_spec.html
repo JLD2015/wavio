@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="doc">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -27,25 +27,23 @@
 <link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml">
 <link rel="icon" href="{{root}}favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="{{root}}apple-touch-icon.png">
-<link rel="stylesheet" href="{{root}}styles.css">
+<link rel="stylesheet" href="{{root}}styles.css?v={{build}}">
 </head>
 <body class="spec-page">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <symbol id="i-mark" viewBox="0 0 48 48"><path d="M6 24A9 9 0 0 1 24 24A9 9 0 0 0 42 24" fill="none" stroke="currentColor" stroke-width="6.4" stroke-linecap="round"/><circle class="mark-dot" cx="33" cy="24" r="3.6"/></symbol>
 </defs></svg>
 <a class="skip" href="#main">Skip to content</a>
-<header class="nav stuck" id="nav">
-  <div class="nav-in">
-    <a class="brand" href="{{root}}" aria-label="{{name}} home"><svg class="mark"><use href="#i-mark"/></svg><span>{{name}}</span></a>
-    <nav class="nav-links" aria-label="Sections">
-      <a href="{{root}}#how">How it works</a>
-      <a href="{{root}}#approvals">Approvals</a>
-      <a href="{{root}}#protocol">Protocol</a>
-      <a href="{{root}}spec/" aria-current="page">Specification</a>
-      <a href="{{repoUrl}}">GitHub</a>
-      <a class="go" href="{{root}}#run">Get started <span class="arr">→</span></a>
-    </nav>
-  </div>
+<header class="nav" id="nav">
+  <a class="brand" href="{{root}}" aria-label="{{name}} home"><svg class="mark"><use href="#i-mark"/></svg><span>{{name}}</span></a>
+  <nav aria-label="Sections">
+    <a href="{{root}}#how">How it works</a>
+    <a href="{{root}}#approvals">Approvals</a>
+    <a href="{{root}}#protocol">Protocol</a>
+    <a href="{{root}}spec/" aria-current="page">Specification</a>
+    <a href="{{repoUrl}}">GitHub</a>
+    <a class="go" href="{{root}}#run">Get started</a>
+  </nav>
 </header>
 <div class="spec">
   <aside class="spec-side">

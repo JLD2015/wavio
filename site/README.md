@@ -11,15 +11,49 @@ python3 -m http.server -d site/dist 8000  # look at it on http://localhost:8000
 | Path | What it is |
 | --- | --- |
 | `brand.json` | The product's name, protocol version and links. **A rename is a change to this one file**: every page takes the name from here (`{{name}}` in the sources) |
-| `src/index.html`, `src/styles.css`, `src/app.js` | The landing page. It opens by asking the visitor a question the way an agent would, and takes an answer (approve, ask back, later, decline). After that: black type on white, hairlines, one blue for what can be pressed. The phones are drawn in HTML and CSS from the app's own design (`deploy/pwa`), with made-up example data |
+| `src/index.html`, `src/styles.css`, `src/app.js` | The landing page (*Design*, below) |
+| `src/app/`, `renders.mjs` | The pictures of the app, and the script that takes them from the app itself (*The pictures of the app*, below) |
 | `src/_spec.html` | The template of the specification pages |
 | `build.mjs`, `md.mjs` | The build: fills in the brand, and renders the standard in `docs/spec/` to `dist/spec/`, so the website always carries the same text as the repository. `md.mjs` is a small Markdown renderer for the subset the documents use |
 | `src/fonts/` | Inter (SIL Open Font License), used where the system has no San Francisco |
 | `waitlist/` | The service behind the waitlist's form |
-| `screenshots/` | How it looks on desktop and on a phone, light and dark |
+| `screenshots/` | How it looks on a desktop and on a phone |
 
 The pages published under `/spec/` are listed in `VERSIONS` in `build.mjs`: HILP 2.0
 (`docs/spec/2.0/`), which Wavio runs, at `/spec/`, and 2027-01, the version before it, at `/spec/2027-01/`.
+
+## Design
+
+Redesigned from the ground up on 2026-12-24, at the owner's request, to match the app. One idea
+carries the page, and it is the mark's own: **the wave is your agents, the blue dot is you.**
+
+- **The question ends at you.** In the opening scene the wave runs into the full stop of "You
+  decide", and that full stop is a button: each press answers a question, the answer runs back
+  up the wave, and after five of them the line lies flat.
+- **The dot is the full stop of every headline.** Between headlines it rides down the edge of the
+  page (`.rider`), and in the last scene it grows until it is the page.
+- **Scenes, not sections.** A phone with real screens, moved by scrolling; a slip to sign and then
+  tamper with, whose wave is drawn from its SHA-256 digest; one night from 23:00 to 07:00.
+- **Ink, and one blue** that means "you" or "your move". Red appears for what can't wait and for a
+  refused slip. No cards, gradients, badges or small capitals. Day and night meet along a wave.
+- The landing page goes from day to night by itself, so it looks the same in light and dark mode.
+  The specification pages follow the reader's setting.
+- **With Reduce Motion, or without the script,** every scene is laid out at once as plain text and
+  pictures. Everything interactive works with a keyboard.
+
+## The pictures of the app
+
+`renders.mjs` signs in to a local `hilpd` as a made-up person, has made-up agents ask, and
+photographs the app; its first lines say how to run it. Then:
+
+```sh
+cd /tmp/renders
+for f in list signed next quiet pay-nav pay-dock pay-long; do cwebp -q 88 -resize 982 0 $f.png -o $f.webp; done
+mv pay-long.webp pay.webp; cwebp -q 86 -resize 2560 0 wide.png -o wide.webp   # all of them go in site/src/app/
+```
+
+`pay-long` is the whole Ask without its bars, and `pay-nav` and `pay-dock` are the bars: the page
+puts them back together so that the Ask scrolls inside the phone.
 
 ## The waitlist
 
