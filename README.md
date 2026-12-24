@@ -23,7 +23,7 @@ reference server (`hilpd`) and the web app.
 | `cmd/hilpd` | The Inbox server and its admin commands |
 | `internal/` | `model` (messages and validation), `server` (APIs, sign-in, delivery, push), `webauthn` (passkeys), `webpush` (RFC 8291 and VAPID), `jcs` (RFC 8785), `crypto` (keys, passwords, TOTP, PKCE), `store` (SQLite) |
 | `compose.yaml`, `Dockerfile`, `deploy/` | The compose stack: the server, and Caddy for TLS and the app's files (`deploy/pwa/`, served at `/app/`) |
-| [`site/`](site/) | The website: the landing page, the specification pages built from `docs/spec/`, and the waitlist's small service |
+| [`site/`](site/) | The website: the landing page (screenshots in [`site/screenshots/`](site/screenshots/)), the specification pages built from `docs/spec/`, and the waitlist's small service |
 
 ## Run it
 
