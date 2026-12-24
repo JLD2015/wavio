@@ -140,7 +140,7 @@ Keep a running log in the scratchpad (never secrets).
 ### 1. Can this run go ahead, and is there work?
 
 - **One run at a time.** Compare your own session (`get_session`, no id) with this task's
-  `last_run` (`list_triggers`). Stop at once, changing and sending nothing, if another session of
+  `last_run` (`list_triggers` with `recurring: true`). Stop at once, changing and sending nothing, if another session of
   this task fired in the last 8 hours and is still working, if `origin/main` (after `git fetch
   origin`) already has tonight's `task-review` row, or if an open `Wavio review <tonight>` PR
   exists. A continuation inside your own session is the same run: carry on.
