@@ -148,8 +148,8 @@ secrets); the run notes are built from it.
   if it isn't). If you can't get it, send a Wavio alert and stop.
 - **Answers.** `python3 ops/tools/wavio.py me`, then `open --topic server/wavio-ui`
   (`ops/docs/asks.md`, Every run). `yes`: build it in this run, first. `no`: recorded as declined
-  (don't propose it again for 6 months without new evidence). `change`: build it as he
-  changed it, if that is clear; otherwise ask once more. Resolve each Ask you acted on.
+  (don't propose it again for 6 months without new evidence). `other`: build it as he
+  worded it, if that is clear; otherwise ask once more. Resolve each Ask you acted on.
 - **Collisions.** An open PR in `JLD2015/wavio` from the code audit or the app review that
   touches `deploy/pwa/`: leave the files it changes alone this run.
 
@@ -196,7 +196,7 @@ Look things up rather than relying on memory, and cite every source with its dat
 - **The best native apps that do something close** (Apple's own Mail, Reminders, Messages,
   Wallet's approvals, authenticator push approvals, the best on-call and inbox apps): how they
   lay out a decision, confirm an action, show urgency, move between screens.
-- The owner's own feedback: notes and `change` answers on `server/wavio-ui` and
+- The owner's own feedback: notes and `other` answers on `server/wavio-ui` and
   `server/wavio-app` Asks, and what the code audit's run notes say about the PWA.
 
 Then list what you found, each with the screenshot that shows it, ordered by what he'd feel
@@ -207,7 +207,7 @@ then **refinements**. Mark each **small** or **big** (*Permissions*).
 ### 4. Ask about the big ones
 
 At most 3, most valuable first, each one Wavio question: `kind` `question`, topic
-`server/wavio-ui`, options `yes`, `no` and `change` (`"text": "required"`), a recommendation
+`server/wavio-ui`, options `yes` and `no`, a recommendation
 with its reason, the title the change in plain words (for example "Make the inbox sections
 collapse like Mail's mailboxes?"), the evidence as `facts` (the HIG section, what native apps
 do, what is wrong now), and in `detail` what exactly would change and what it costs in lines.
