@@ -38,7 +38,7 @@ The server's own document:
     "kinds": ["question", "approval", "request", "notice", "alert", "task"],
     "answer_types": ["choice", "text", "amount", "done", "none"],
     "signature_algs": ["ES256"],
-    "features": ["sync", "long-poll", "passkeys", "web-push", "standing-rules", "follow-ups", "tasks"],
+    "features": ["sync", "long-poll", "passkeys", "web-push", "follow-ups", "tasks"],
     "web_push": {"vapid_public_key": "<base64url, 65-byte uncompressed P-256 point>"},
     "webauthn": {"rp_id": "inbox.fernhill.example", "origin": "https://inbox.fernhill.example"},
     "pwa": {"url": "https://inbox.fernhill.example/app/", "client_id": "https://inbox.fernhill.example/app/client.json"},
@@ -271,7 +271,7 @@ GET /client/v1/sync?since=<cursor>&timeout=<seconds>
 ```
 
 - **First sync** (no `since`): every open Ask, Asks closed in the last 7 days, and the
-  `settings`, `devices`, `agents` and `policies`.
+  `settings`, `devices` and `agents`.
 - **Later syncs** (`since` = the last `cursor`): only what changed. Each changed Ask comes
   whole (an **Ask view**, below), so the app replaces its copy by `id`. The lists appear only
   when they changed, each complete.
@@ -288,8 +288,7 @@ GET /client/v1/sync?since=<cursor>&timeout=<seconds>
   "asks": [],
   "settings": {},
   "devices": [],
-  "agents": [],
-  "policies": []
+  "agents": []
 }
 ```
 
@@ -346,6 +345,7 @@ What an app renders: the fields the agent sent (Agent API, Ask), plus what the s
 | `follow_up` | In `input_required`, the agent's further question. Show it in place of the original, with the original above it. On an approval it brings more detail and facts, and the decision stays the same |
 | `responses` | Every answer so far, from every device |
 | `used` | `{"at", "event"}`: the agent spent the answer. On an approval, only the outcome is still to come |
+| `previous` | How the last Ask with this key ended, if there was one |
 | `resolution`, `withdrawal` | How it ended, in the agent's words |
 
 An answer that has waited long for its agent is worth a line: show when the agent was last
@@ -377,7 +377,7 @@ PUT /client/v1/asks/{id}/responses/{response id}
 | `note` | The person's own words, up to 4,000 characters. Required with `other` and `question`; allowed with everything except `approved` |
 | `until` | With `deferred` only: when to ask again. It must be before `expires` |
 | `replaces` | On an approval that already has a response: the id of the latest one (below) |
-| `standing_rule` | Optional, `{"text", "topic"}`: "and from now on, do this". Never on an approval. The app starts from the Ask's topic; a rule for everything takes the person's explicit choice |
+| `always` | Optional, up to 1,000 characters: what should hold from now on, in the person's own words. With `answered`, `other` or `declined`. On an approval only with `declined`: a lasting "no" is fine, a lasting "yes" is not (`422 invalid`) |
 | `signed`, `proof` | With `approved` only (section 7) |
 | `at` | When the person answered, in UTC, whole seconds |
 
@@ -402,6 +402,18 @@ response carries `replaces`, the id of the latest one; without it, or if another
 answered in between, the reply is `409 already_answered` and the app shows the current answer.
 `declined` needs no `replaces`: it always cancels an approval that was not used yet. "Latest"
 means last accepted by the server.
+
+**Always.** Beside an answer, the app offers "From now on" and lets the person say what should
+hold. It goes to the agent that asked, which writes it into its own instructions (Agent API,
+Answers that should last). The app keeps no list of rules. It shows on the card what became of
+the wish:
+
+- "Waiting for Otto to take this on", until the agent resolves the Ask;
+- "Otto now does this", with the words the agent kept (`resolution.rule.text`);
+- "Otto did not take this on", with the reason. Notify the person of this one.
+
+That is the agent's own word. The test is whether it asks again. So when a new Ask has a `previous`
+with `always`, the app says so at the top of the card: "You answered this for good on 8 December".
 
 **Later.** The Ask stays open, out of the badge count, and comes back as a notification at
 `until` (after quiet hours, if that falls inside them). Reminders then carry on as before.
@@ -484,12 +496,13 @@ PUT /client/v1/tasks/{id}
  "title": "Find out why the November bill is higher", "detail": null}
 ```
 
-The app makes the id, so a task written on a plane is sent once. It appears in the inbox as an
+The app makes the id, so a task written on a plane is sent once. `always` is optional, as in an
+answer: a way to give an agent a rule, or to change or end one. It appears in the inbox as an
 Ask of kind `task`. Say "Not picked up yet" until the agent touches it. The agent may ask back
 on the same card, and closes it by saying what it did. `DELETE /client/v1/tasks/{id}` cancels
 it, until the agent has used it (`409 used`).
 
-## 9. Devices, settings, agents, rules
+## 9. Devices, settings, agents
 
 **Devices.** `GET /client/v1/devices` →
 `{"devices": [{"id", "name", "client_name", "status", "passkey", "created", "last_seen", "last_shown", "current"}]}`.
@@ -524,9 +537,6 @@ used yet can no longer be used.
 `{"agents": [{"id", "name", "operator", "allowed", "may_interrupt", "task_topics", "last_seen"}]}`.
 `PATCH /client/v1/agents/{agent}` changes `allowed` or `may_interrupt`. There is no limit on how
 many Asks an agent may send: the person allows an agent, or stops it.
-
-**Standing rules.** `GET /client/v1/policies` lists them; `DELETE /client/v1/policies/{id}` ends
-one.
 
 ## 10. Notifications
 
@@ -575,7 +585,7 @@ unknown kinds and answer types; an offline outbox; `revision` and `409 changed`;
 receipts.
 
 **Full.** Basic, plus requests, follow-ups, "Later", signed approvals and changing them,
-standing rules, tasks, devices, settings and agents.
+lasting answers, tasks, devices, settings and agents.
 
 ## Annex: device keys (not implemented)
 

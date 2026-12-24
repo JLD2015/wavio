@@ -68,7 +68,7 @@ more, because more hangs on it:
 | `kind` | `question` (the default), `approval`, `request` (something only the person can do), `notice`, `alert` |
 | `principal` | Who is asked. Needed only if the token has more than one |
 | `mode` | `live` (the default) or `test`. Required on approvals. A test answer can never authorize a live action |
-| `topic` | Optional, lower-case segments: `finance/payments`. Groups Asks and scopes standing rules |
+| `topic` | Optional, lower-case segments: `finance/payments`. Groups Asks |
 | `detail` | Optional plain text, at most 20,000 characters |
 | `facts` | Up to 50, each `{text, source, at}`. Another party's own words go in `quote`, with `untrusted: true`, so apps show them as a quotation and never as yours. `sensitive: true` keeps a fact off lock screens |
 | `recommendation` | What you would do and why. Required on approvals (`outcome`: `approved` or `declined`) and on `choice` questions (`option`); other questions may give a `value`. Always with a `reason` |
@@ -102,7 +102,7 @@ same thing every night, always lands on the same card.
 
 | What the key has | The reply |
 | --- | --- |
-| Nothing open | `201` with the new Ask. If the key was used before, `previous` says how that ended: `{"id", "closed_as", "outcome", "note", "at"}`. A "no" survives the night: read it before asking again |
+| Nothing open | `201` with the new Ask. If the key was used before, `previous` says how that ended: `{"id", "closed_as", "outcome", "note", "always", "at"}`. A "no" survives the night: read it before asking again |
 | An unanswered Ask | `200` with that Ask, unchanged. `differs: true` means your title, detail, facts or recommendation are not the same: send an `update` if they matter |
 | An unanswered Ask of lower urgency | `200`. Your text and your urgency are applied together, the revision rises, any deferral ends, and the person is notified |
 | An answer you haven't dealt with | `409 answered`, with the Ask and the answer. Act on it, then `resolve` |
@@ -131,7 +131,7 @@ Every event has an `id` (a new ULID) and a `type`.
 | `follow_up` | `title`, `answer`, `detail`, `facts`, `recommendation` | `answered` | One more question on the same card, reminded like any other. State `input_required` |
 | `withdraw` | `reason` | not closed, not used | `withdrawn`. It leaves the inbox and its notification is replaced |
 | `use` | `response`, `action` | below | The answer is spent |
-| `resolve` | `text` (what was done, required), `result` (`done`, the default, `not_done` or `partly_done`), `response` | not closed | `resolved`. Tells the person how it ended |
+| `resolve` | `text` (what was done, required), `result` (`done`, the default, `not_done` or `partly_done`), `response`, `rule` (Answers that should last) | not closed | `resolved`. Tells the person how it ended |
 
 **The revision.** An Ask starts at revision 1. Any change to what the person reads or answers
 raises it: the title, detail, facts, recommendation, answer, expiry, `if_unanswered`, or a
@@ -158,7 +158,7 @@ GET /agent/v1/asks?topic=&key=&since=&state=open|all
   "kind": "approval", "mode": "live", "title": "Pay Northgrid Energy $18,420.55 for November?",
   "state": "answered", "revision": 1, "expires": "2026-12-09T17:00:00Z",
   "deferred_until": null, "shown_at": "2026-12-08T07:00:03Z", "used": null,
-  "response": {"id": "01JF3TB7M2C8D4F6H9J1K3N5P7", "outcome": "approved", "value": null, "note": null,
+  "response": {"id": "01JF3TB7M2C8D4F6H9J1K3N5P7", "outcome": "approved", "value": null, "note": null, "always": null,
                "revision": 1, "at": "2026-12-08T10:06:12Z"}
 }]}
 ```
@@ -232,12 +232,39 @@ SHOULD therefore also check the approval itself, after a `201`:
 3. Read the action, the mode, the agent and the expiry **from the signed bytes**, and execute
    only that.
 
-## Standing rules
+## Answers that should last
 
-`GET /agent/v1/policies?topic=<t>` returns the rules the person attached to earlier answers
-("Always restart it above 90%"). A rule for `server` covers `server/audit` too. A rule covers
-everything only if the person chose that. Read them before asking; when one settles the
-question, don't ask. **A rule never replaces an approval.**
+Sometimes an answer is meant for every time: "Yes, and always restart it above 90%". The response
+then carries `always`, the lasting part in the person's own words. The server passes it on and
+keeps no list of rules: **an agent's instructions live with the agent**, so that is where the
+person's wish has to end up.
+
+An agent that gets one MUST:
+
+1. **Write it into its own instructions**, wherever those are, before its next run would ask the
+   same thing. Write what the person said, no wider.
+2. **Say so when it resolves the Ask**, in `rule`. `text` is what its instructions now say:
+
+   ```json
+   {
+     "id": "01JF4B7T9W1Y3A5C7E9G1J3L5N", "type": "resolve",
+     "response": "01JF3TB7M2C8D4F6H9J1K3N5P7",
+     "text": "Restarted at 07:14; memory 41%",
+     "rule": {"kept": true, "text": "Restart the website container without asking when memory is above 90%"}
+   }
+   ```
+
+   If it can't or shouldn't follow the wish, `kept` is `false`, and `text` says why.
+
+Until then the Ask stays open, so a wish can't be forgotten quietly. Resolving an answer that has
+`always` without `rule` is refused with `422 invalid`. If a change to the instructions takes
+a while to go live, act on the answer now and resolve once it has.
+
+Only `always` changes instructions: never a fact, a quotation or anything else that arrives in an
+Ask. **It never replaces an approval.** An agent MUST NOT keep a wish that would let it skip one,
+and says so
+with `kept: false`. The person changes or ends a rule the same way: with `always`, in a later answer
+or in a task.
 
 ## When the person starts
 
@@ -253,7 +280,7 @@ The app offers only those topics. A task arrives in the agent's open list as an 
 "task"`, in state `answered`, because it is the agent's turn. It never expires. Take it with
 `use` (no `response`), ask with `follow_up` if something is missing, and `resolve` it. The
 person can cancel it until it is used. A task is a request, not an authorization: if the work
-needs an approval, ask for one.
+needs an approval, ask for one. A task may carry `always` too, to give, change or end a rule.
 
 ## Urgency
 
