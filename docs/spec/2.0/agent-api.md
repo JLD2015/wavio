@@ -12,8 +12,11 @@ A run does three things, in this order:
 
 1. **Look:** `GET /agent/v1/asks?state=open` gives everything still going, with its latest
    answer. There is no cursor to keep.
-2. **Finish:** for each answer, `use` it, do the work, then `resolve` it, saying what was done.
-   Withdraw what no longer needs the person.
+2. **Finish:** on `approved`, `answered` or `other`, `use` the answer, do the work, then `resolve`,
+   saying what was done. On `declined`, don't do it, and resolve `not_done`. On `question`, answer
+   with a `follow_up`. An Ask whose `used` is already set was spent by an earlier run: check what
+   happened, then resolve it. If it has an `always` that isn't in your instructions yet, leave it open
+   and follow it (Answers that should last). Withdraw what no longer needs the person.
 3. **Ask:** `POST /agent/v1/asks`, with a `key` that names the matter.
 
 ## Authentication
@@ -100,9 +103,13 @@ words it. For the rest:
 The key is what makes asking safe to repeat. A run that crashed and starts again, or asks the
 same thing every night, always lands on the same card.
 
+The server checks in this order: a valid `replaces`; nothing open; an acknowledged alert or notice
+of lower urgency; an answer you haven't dealt with; another kind, action, answer type or set of
+options; and only then the two rows for an unanswered Ask.
+
 | What the key has | The reply |
 | --- | --- |
-| Nothing open | `201` with the new Ask. If the key was used before, `previous` says how that ended: `{"id", "closed_as", "outcome", "note", "always", "at"}`. A "no" survives the night: read it before asking again |
+| Nothing open | `201` with the new Ask. If the key was used before, `previous` says how that ended: `{"id", "closed_as", "outcome", "value", "note", "always", "at"}`. To see it before you ask, `GET /agent/v1/asks?key=…&state=all`. A "no" survives the night: if nothing has changed, don't ask again |
 | An unanswered Ask | `200` with that Ask, unchanged. `differs: true` means your title, detail, facts or recommendation are not the same: send an `update` if they matter |
 | An unanswered Ask of lower urgency | `200`. Your text and your urgency are applied together, the revision rises, any deferral ends, and the person is notified |
 | An answer you haven't dealt with | `409 answered`, with the Ask and the answer. Act on it, then `resolve` |
@@ -111,8 +118,9 @@ same thing every night, always lands on the same card.
 
 To replace an open Ask on purpose, send `replaces` with its id. If it has an answer, also send
 `response` with the id of the latest one, to show that you read it; if that isn't the latest,
-the reply is `409 answered`. The old Ask closes and the new one opens in one step. An approval
-that was used can't be replaced.
+the reply is `409 answered`. The old Ask closes and the new one opens in one step. An Ask that
+was used can't be replaced: resolve it. If it is only open for its `always`, ask anything
+new under another `key`.
 
 A critical Ask from an agent that may not interrupt is still shown as critical, but waits for
 quiet hours to end. The reply says so, with `"may_interrupt": false`.
@@ -128,8 +136,8 @@ Every event has an `id` (a new ULID) and a `type`.
 | `type` | Body | When | Effect |
 | --- | --- | --- | --- |
 | `update` | any of `title`, `detail`, `facts`, `recommendation`, `answer`, `urgency`, `expires`, `not_before`, `if_unanswered` | before it is answered | The Ask changes in place. The action can't change: replace the Ask |
-| `follow_up` | `title`, `answer`, `detail`, `facts`, `recommendation` | `answered` | One more question on the same card, reminded like any other. State `input_required` |
-| `withdraw` | `reason` | not closed, not used | `withdrawn`. It leaves the inbox and its notification is replaced |
+| `follow_up` | `title`, `answer`, `detail`, `facts`, `recommendation` | `answered`, not used, before `expires` | One more question on the same card, reminded like any other. State `input_required` |
+| `withdraw` | `reason` | not closed, not used, no wish to keep | `withdrawn`. It leaves the inbox and its notification is replaced |
 | `use` | `response`, `action` | below | The answer is spent |
 | `resolve` | `text` (what was done, required), `result` (`done`, the default, `not_done` or `partly_done`), `response`, `rule` (Answers that should last) | not closed | `resolved`. Tells the person how it ended |
 
@@ -137,6 +145,8 @@ Every event has an `id` (a new ULID) and a `type`.
 raises it: the title, detail, facts, recommendation, answer, expiry, `if_unanswered`, or a
 follow-up. An answer names the revision the person had on screen, so nobody says yes to a
 text that changed under their thumb.
+
+**After `expires`** a follow-up is refused with `409 expired`: ask again, with `replaces`.
 
 **A follow-up on an approval** carries only `detail` and `facts`: it answers what the person
 asked, and the same decision opens again. It cancels an approval that was given and not yet
@@ -155,24 +165,34 @@ GET /agent/v1/asks?topic=&key=&since=&state=open|all
 ```json
 {"asks": [{
   "id": "01JF3Q8Z5W7G2K4M9P6R1T3V5X", "key": "payments/INV-2026-11-0931",
-  "kind": "approval", "mode": "live", "title": "Pay Northgrid Energy $18,420.55 for November?",
+  "topic": "finance/payments", "kind": "approval", "mode": "live", "urgency": "normal", "title": "Pay Northgrid Energy $18,420.55 for November?",
   "state": "answered", "revision": 1, "expires": "2026-12-09T17:00:00Z",
-  "deferred_until": null, "shown_at": "2026-12-08T07:00:03Z", "used": null,
-  "response": {"id": "01JF3TB7M2C8D4F6H9J1K3N5P7", "outcome": "approved", "value": null, "note": null, "always": null,
+  "released_at": "2026-12-08T07:00:01Z", "shown_at": "2026-12-08T07:00:03Z", "deferred_until": null,
+  "always": null, "used": null,
+  "response": {"id": "01JF3TB7M2C8D4F6H9J1K3N5P7", "outcome": "approved", "value": null, "note": null,
                "revision": 1, "at": "2026-12-08T10:06:12Z"}
 }]}
 ```
 
 `open` is every Ask that isn't closed, answered ones included, so an answer can't be missed
-between two runs. The list leaves out the long parts (detail, facts, signatures);
+between two runs. `since` is a time: only Asks that changed at or after it. The list leaves out the long parts (detail, facts, signatures);
 `GET /agent/v1/asks/{id}` has them, with the full log.
 
-`GET /agent/v1/changes?since=<cursor>&timeout=<0..60>` returns events as they happen, for
-programs that stay running.
+Programs that share a token MUST each use only the Asks in their own topics (`topic=`), and give every
+Ask a `topic`, so that a task about a rule can find its way back. Exactly one of them MUST also take
+the Asks without a topic, and see that a wish among them reaches the program it concerns.
+
+`GET /agent/v1/changes?since=<cursor>&timeout=<0..60>` is for programs that stay running. It returns
+`{"cursor", "more", "events": [{"id", "ask", "type", "actor", "state", "at", "body"}]}`: `state` is
+the Ask's state after the event, and `body` is what was sent. An Ask's `log` holds the same events.
+The types are `created`, `state`, `update`, `follow_up`, `response`, `use`, `reminded`, `withdraw`
+and `resolve`.
 
 **Read the note.** `note` is the person's own words, on any outcome except `approved`. If it
 limits or changes the answer, it wins. If you can't honour both, ask back with a `follow_up`.
-After `other`, act on what it says within what you may do; if it isn't clear, ask.
+After `other`, act on what it says within what you may do; if it isn't clear, ask. If a note sounds
+like a lasting wish but there is no `always`, don't make it a rule and don't ignore it: say in `text`
+that you did it this once, and that "From now on" makes it last.
 
 ## Use an answer
 
@@ -193,8 +213,8 @@ everything in one step and answers:
 | Reply | Do this |
 | --- | --- |
 | `201` | Act, now, once |
-| `200` with `"replayed": true` | **Don't act.** You already spent this answer, in a run that may have died. Look at the world: if it was done, resolve `done`; if not, resolve `not_done` and ask again; if you can't tell, tell the person |
-| `409` with a reason | Don't act |
+| `200` with `"replayed": true`, or `409 used` | **Don't act.** This answer was already spent, perhaps by a run that died. If another run of yours may still be at work, leave it. Otherwise look at the world: if it was done, resolve `done`; if not, resolve `not_done` and ask again; if you can't tell, tell the person |
+| Any other error | Don't act. After a timeout or a `5xx`, send the same event again, with the same id |
 
 On an approval, the server checks that:
 
@@ -225,12 +245,20 @@ payment went out.
 just as much, so it adds nothing. A program that executes payments, or anything as serious,
 SHOULD therefore also check the approval itself, after a `201`:
 
-1. Keep the ids of the person's passkeys in **its own configuration**, put there by the person.
-   Take a key from `GET /agent/v1/principals/{principal}/keys` only if its id is on that list.
+1. Keep in **its own configuration**, put there by the person: the key ids of their passkeys (RFC 7638
+   thumbprints), and the server's `rp_id` and origin.
+   `GET /agent/v1/principals/{principal}/keys` returns
+   `{"keys": [{"key_id", "credential_id", "jwk", "status", "revoked"}]}`. Take the key whose
+   `credential_id` is the proof's, compute the thumbprint of its `jwk` yourself, and stop unless it
+   is on your list.
 2. Take the response's `signed` (the exact bytes that were signed) and `proof` from
-   `GET /agent/v1/asks/{id}`, and check the signature first (Client API, section 7).
-3. Read the action, the mode, the agent and the expiry **from the signed bytes**, and execute
-   only that.
+   `GET /agent/v1/asks/{id}`, and check the signature first (Client API, section 7), with your own
+   `rp_id` and origin.
+3. **From the signed bytes**, require that `outcome` is `approved`, `mode` is `live`, `agent` and
+   `principal` are the ones you serve, and `expires` has not passed. Execute only the `action` in
+   them.
+4. Before executing, record the signed `ask` id in your own store, and refuse one that is already
+   there.
 
 ## Answers that should last
 
@@ -239,10 +267,11 @@ then carries `always`, the lasting part in the person's own words. The server pa
 keeps no list of rules: **an agent's instructions live with the agent**, so that is where the
 person's wish has to end up.
 
-An agent that gets one MUST:
+The wish sits on the Ask itself, as `always`, in the open list too. An agent that finds one there
+MUST:
 
-1. **Write it into its own instructions**, wherever those are, before its next run would ask the
-   same thing. Write what the person said, no wider.
+1. **Write it into its own instructions**, or propose the change where they are reviewed (once: look
+   for your open proposal first). Write what the person said, no wider.
 2. **Say so when it resolves the Ask**, in `rule`. `text` is what its instructions now say:
 
    ```json
@@ -254,17 +283,29 @@ An agent that gets one MUST:
    }
    ```
 
-   If it can't or shouldn't follow the wish, `kept` is `false`, and `text` says why.
+   Say `kept: true` only when a run finds the rule in the instructions it is running on. If the agent
+   can't change its instructions, or the change is refused, `kept` is `false`, and `text` says why
+   and what the person would have to change.
 
-Until then the Ask stays open, so a wish can't be forgotten quietly. Resolving an answer that has
-`always` without `rule` is refused with `422 invalid`. If a change to the instructions takes
-a while to go live, act on the answer now and resolve once it has.
+**Until then the open Ask is the rule.** Every run reads it when it looks at what is open, and follows
+`always` as if it were in its instructions already, without asking again and without another `use`,
+but never in place of an approval. If two wishes disagree, the later one holds, also over a rule
+already in the instructions. A change that takes days to be reviewed costs nothing.
+
+**A wish can't get lost.** A later `always` on the same Ask replaces it, and so does a changed answer on
+an approval; a follow-up doesn't remove it. While an Ask has a wish, `resolve` without `rule` is
+refused with `422 invalid`, and `withdraw` with `409 wrong_state`. If the Ask is replaced, by
+`replaces` or by a more urgent alert, the wish moves to the new one. If the Ask expires with
+a wish on it, the wish was not kept, and the person is told.
 
 Only `always` changes instructions: never a fact, a quotation or anything else that arrives in an
-Ask. **It never replaces an approval.** An agent MUST NOT keep a wish that would let it skip one,
-and says so
-with `kept: false`. The person changes or ends a rule the same way: with `always`, in a later answer
-or in a task.
+Ask. **It never replaces an approval.** An agent MUST NOT keep a wish that would let it skip one, and
+says so with `kept: false`.
+
+**Changing or ending a rule.** An agent that keeps a rule stops asking, so there may be no later
+answer to change it in. A task that carries `always` may therefore go to any agent the person
+allows, whether or not it takes other tasks, and every agent MUST handle it. The person can also
+edit the agent's instructions, where they have access to them.
 
 ## When the person starts
 
@@ -277,16 +318,20 @@ PUT /agent/v1/topics/finance/payments
 ```
 
 The app offers only those topics. A task arrives in the agent's open list as an Ask of `kind:
-"task"`, in state `answered`, because it is the agent's turn. It never expires. Take it with
-`use` (no `response`), ask with `follow_up` if something is missing, and `resolve` it. The
-person can cancel it until it is used. A task is a request, not an authorization: if the work
-needs an approval, ask for one. A task may carry `always` too, to give, change or end a rule.
+"task"`, in state `answered`, because it is the agent's turn. It never expires. Its `key`
+is null, and so is its `response` until a follow-up is answered. If something is missing, ask with
+`follow_up` first. Then take it with `use` (`response` only if there was a follow-up), do the work, and
+`resolve` it. The person can cancel it until it is used. A task is a request, not an authorization: if the work
+needs an approval, ask for one. A task may carry `always` too, to give,
+change or end a rule. It may then come in any topic you have asked in, or in none if you never used
+one.
 
 ## Urgency
 
 `critical` is for what can't wait until morning. If the person lets this agent interrupt, it
-breaks quiet hours. It is pushed again after 5, 15 and 30 minutes, then every hour, until it is
-seen, answered, put off, withdrawn or expired.
+breaks quiet hours. It is pushed again after 5, 15 and 30 minutes, then every hour, until the person
+opens or answers it, puts it off, or it closes. After "Later", or when an open Ask is raised to
+critical, this starts again, and only opening it after that push counts.
 
 `shown_at` is when a device first showed the notification. A critical Ask with neither
 `shown_at` nor `seen` 10 minutes after its release has reached nobody. The agent MAY then send

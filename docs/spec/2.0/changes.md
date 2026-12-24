@@ -1,8 +1,9 @@
 # What changes in HILP 2.0
 
 HILP 2.0 keeps what works: one durable Ask for each matter, a log that only grows, answers read
-later by a run that keeps nothing open, and an Inbox that is the person's own. It is a smaller
-protocol than 2027-01, and a stricter one where it counts.
+later by a run that keeps nothing open, and an Inbox that is the person's own. It has fewer
+parts than 2027-01, and is stricter where it counts. Its text is about as long, because it says more
+about what to do when something goes wrong.
 
 > **Status: draft.** No server, app or agent speaks 2.0 yet, Wavio's included. Wavio runs
 > [2027-01](../README.md).
@@ -58,15 +59,18 @@ Standing rules on the server and their list in the app, merging the Asks of diff
 1. A server speaks both versions, and discovery lists both.
 2. The app moves next, then agents, one at a time.
 3. Each Ask keeps the version it was made under. An approval that is open in 2027-01 is finished
-   and signed the 2027-01 way.
+   and signed the 2027-01 way; the Ask view says which (`made_under`).
 4. An agent moves when it has no open 2027-01 approval, or withdraws it and asks again. A
    2027-01 `dedupe` counts as its `key`. If several open Asks share one, the most urgent holds it.
 5. A 2027-01 agent reads a `note` as `value.text`, and `other` as an answer of `{"text"}` alone.
-6. Standing rules move to their agents. When an agent moves to 2.0, the server gives it each rule it
-   has saved for it, as a task with `always`. The agent writes it into its instructions and
-   resolves the task with `rule`. Only when it says `kept` does the server delete its copy. If it says
-   no, the person is told, and decides. Agents still on 2027-01 read their rules as before.
-7. 2027-01 is retired when no agent uses it and no rule is left on the server. After that, 2.0 only gains things for at least twelve
+6. Standing rules move by hand. Before an agent moves to 2.0, the rules it still needs are copied from
+   `GET /agent/v1/policies` into its instructions. Agents still on 2027-01 read their rules as
+   before, and the app keeps the old list until 2027-01 is retired, so that they can be ended. An Ask
+   made under 2027-01 takes no new rule, and the app offers no tasks for an agent that hasn't moved.
+   The saved rules are deleted with the old code.
+7. `always` ships no earlier than tasks, because a task is how a rule is ended.
+8. A target date for retiring 2027-01 is set when 2.0 ships. It goes when no agent uses it and the
+   server's owner agrees. After that, 2.0 only gains things for at least twelve
    months: nothing in it is removed or changes its meaning.
 
 ## Not settled yet
