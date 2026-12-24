@@ -75,7 +75,9 @@ function blocks(lines, ctx) {
       const head = cells(line);
       const rows = [];
       for (i += 2; i < lines.length && /^\s*\|/.test(lines[i]); i++) rows.push(cells(lines[i]));
-      out.push('<div class="table"><table><thead><tr>' + head.map((c) => `<th>${inline(c, ctx.link)}</th>`).join('') + '</tr></thead><tbody>' +
+      // A first column of sentences shares the width; one of names stays on one line.
+      const even = rows.some((r) => r[0].length > 40) ? ' even' : '';
+      out.push(`<div class="table${even}">` + '<table><thead><tr>' + head.map((c) => `<th>${inline(c, ctx.link)}</th>`).join('') + '</tr></thead><tbody>' +
         rows.map((r) => '<tr>' + r.map((c) => `<td>${inline(c, ctx.link)}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>');
       continue;
     }

@@ -182,11 +182,11 @@
   <div class="wrap">
     <div class="rule reveal"><span class="label">Five kinds of ask</span><h2 class="mid">Everything an agent needs <span>from a person.</span></h2></div>
     <div class="rows">
-      <div class="row reveal" style="--k:var(--question)"><h3><i></i>Question</h3><p>A choice, a number, a date or a few words. Always with a recommended answer, so “OK” is a complete reply.</p><q>What rent should we offer for Unit 4?</q></div>
+      <div class="row reveal" style="--k:var(--question)"><h3><i></i>Question</h3><p>A choice, an amount or a few words. The agent says what it would do, so “OK” is a complete reply.</p><q>What rent should we offer for Unit 4?</q></div>
       <div class="row reveal" style="--k:var(--approval)"><h3><i></i>Approval</h3><p>A yes to one exact action, signed with Face&nbsp;ID or a passkey. For money, security and anything that can’t be undone.</p><q>Pay Northgrid Energy $18,420.55?</q></div>
       <div class="row reveal" style="--k:var(--request)"><h3><i></i>Request</h3><p>Something only a person can do. Mark it done, and the agent checks for itself.</p><q>Replace the battery in the front-door sensor</q></div>
       <div class="row reveal" style="--k:var(--notice)"><h3><i></i>Notice</h3><p>Worth knowing, nothing to do. Quiet by design, and easy to find later.</p><q>The November close is booked</q></div>
-      <div class="row reveal" style="--k:var(--alert)"><h3><i></i>Alert</h3><p>Something is wrong now. The only kind that may break your quiet hours, and only if you allow it.</p><q>The storefront is down</q></div>
+      <div class="row reveal" style="--k:var(--alert)"><h3><i></i>Alert</h3><p>Something is wrong now. It breaks your quiet hours only if you allow it.</p><q>The storefront is down</q></div>
     </div>
   </div>
 </section>
@@ -224,7 +224,7 @@
       <h2 class="big reveal" style="margin-top:18px">A yes that <span>can be proven.</span></h2>
       <p class="body-l reveal" style="margin-top:30px">In chat, “approved” is just text. Here, an approval is a signature from your own device over one exact action, and the agent can check it before it moves a cent.</p>
       <ol class="proofs">
-        <li class="reveal"><span class="label">01</span><div><h3>Bound to one action</h3><p>You sign a digest of the payee, the amount and the reference. Change any of them and the signature no longer fits.</p></div></li>
+        <li class="reveal"><span class="label">01</span><div><h3>Bound to one action</h3><p>You sign the payee, the amount and the reference. Change any of them and the signature no longer fits.</p></div></li>
         <li class="reveal"><span class="label">02</span><div><h3>Signed on your device</h3><p>A passkey unlocked by Face&nbsp;ID or your fingerprint. The key never leaves your phone.</p></div></li>
         <li class="reveal"><span class="label">03</span><div><h3>Used once, then gone</h3><p>Every approval has an expiry and works a single time. Yesterday’s yes can’t pay today’s invoice.</p></div></li>
         <li class="reveal"><span class="label">04</span><div><h3>Never from a test</h3><p>Dry runs wear a TEST badge, and the mode is part of what you sign. A test answer can never authorise the real thing.</p></div></li>
@@ -247,7 +247,7 @@
       <li class="reveal"><h3>The answer comes with the question</h3><p>Every question arrives with what your agent would do, and why. Agree in one tap, or say something else.</p></li>
       <li class="reveal"><h3>Answer once, for good</h3><p>Turn an answer into a standing rule, and the agent stops asking.</p></li>
       <li class="reveal"><h3>You see who said what</h3><p>Text from emails and web pages is shown as a quotation, never as the agent’s own voice.</p></li>
-      <li class="reveal"><h3>One card, not five</h3><p>When two agents ask the same thing, you see it once. Both get your answer.</p></li>
+      <li class="reveal"><h3>One card, not five</h3><p>An agent that asks the same thing again lands on the card you already have.</p></li>
     </ul>
   </div>
 </section>
@@ -263,48 +263,57 @@
         <p class="reveal"><a class="more" href="{{specUrl}}">Read the specification <span class="arr">→</span></a></p>
       </div>
       <div class="listing reveal" id="code">
-        <div class="tabs" role="tablist"><button role="tab" aria-selected="true" aria-controls="tab-ask" id="t-ask">The agent asks</button><button role="tab" aria-selected="false" aria-controls="tab-answer" id="t-answer">The agent reads the answer</button></div>
-<pre id="tab-ask" role="tabpanel" aria-labelledby="t-ask"><code><span class="c-c"># One request. Retry it safely: the id makes it idempotent.</span>
-curl -X PUT https://inbox.example/agent/v1/asks/01JF3Q8Z… \
+        <div class="tabs" role="tablist"><button role="tab" aria-selected="true" aria-controls="tab-ask" id="t-ask">The agent asks</button><button role="tab" aria-selected="false" aria-controls="tab-answer" id="t-answer">It reads your answer</button><button role="tab" aria-selected="false" aria-controls="tab-use" id="t-use">It uses it, once</button></div>
+<pre id="tab-ask" role="tabpanel" aria-labelledby="t-ask"><code><span class="c-c"># One request. The key makes it safe to repeat.</span>
+curl https://inbox.example/agent/v1/asks \
   -H <span class="c-s">"Authorization: Bearer $TOKEN"</span> \
-  -H <span class="c-s">"{{versionHeader}}: {{protocolVersion}}"</span> \
+  -H <span class="c-s">"{{versionHeader}}: 2.0-draft"</span> \
   -d <span class="c-s">'</span>{
-    <span class="c-p">"agent"</span>: <span class="c-s">"otto.finance@fernhill.example"</span>,
-    <span class="c-p">"principal"</span>: <span class="c-s">"you@fernhill.example"</span>,
+    <span class="c-p">"key"</span>: <span class="c-s">"payments/INV-2026-11-0931"</span>,
     <span class="c-p">"kind"</span>: <span class="c-s">"approval"</span>,
+    <span class="c-p">"mode"</span>: <span class="c-s">"live"</span>,
     <span class="c-p">"title"</span>: <span class="c-s">"Pay Northgrid Energy $18,420.55 for November?"</span>,
-    <span class="c-p">"facts"</span>: [{ <span class="c-p">"text"</span>: <span class="c-s">"The invoice matches the meter readings"</span>,
-                <span class="c-p">"source"</span>: <span class="c-s">"Invoice INV-2026-11-0931"</span> }],
-    <span class="c-p">"recommendation"</span>: { <span class="c-p">"option"</span>: <span class="c-s">"approve"</span>,
-                        <span class="c-p">"reason"</span>: <span class="c-s">"Complete, and due on the 15th"</span> },
+    <span class="c-p">"recommendation"</span>: { <span class="c-p">"outcome"</span>: <span class="c-s">"approved"</span>,
+                        <span class="c-p">"reason"</span>: <span class="c-s">"Matches the meter readings"</span> },
     <span class="c-p">"action"</span>: { <span class="c-p">"type"</span>: <span class="c-s">"bank.payment"</span>,
                 <span class="c-p">"params"</span>: { <span class="c-p">"to"</span>: <span class="c-s">"Northgrid Energy"</span>,
-                            <span class="c-p">"amount"</span>: <span class="c-s">"18420.55 USD"</span> },
-                <span class="c-p">"digest"</span>: <span class="c-s">"sha-256=j7_NqK5I…"</span> },
-    <span class="c-p">"assurance"</span>: <span class="c-s">"A2"</span>,
-    <span class="c-p">"expires"</span>: <span class="c-s">"2026-12-08T17:00:00Z"</span>
+                            <span class="c-p">"amount"</span>: <span class="c-s">"18420.55 USD"</span> } },
+    <span class="c-p">"expires"</span>: <span class="c-s">"2026-12-09T17:00:00Z"</span>
   }<span class="c-s">'</span></code></pre>
-<pre id="tab-answer" role="tabpanel" aria-labelledby="t-answer" hidden><code><span class="c-c"># At the start of the next run: everything since last time.</span>
-curl https://inbox.example/agent/v1/changes?since=1868 \
-  -H <span class="c-s">"Authorization: Bearer $TOKEN"</span>
+<pre id="tab-answer" role="tabpanel" aria-labelledby="t-answer" hidden><code><span class="c-c"># At the start of the next run: everything still going.</span>
+curl https://inbox.example/agent/v1/asks?state=open \
+  -H <span class="c-s">"Authorization: Bearer $TOKEN"</span> \
+  -H <span class="c-s">"{{versionHeader}}: 2.0-draft"</span>
 
 {
-  <span class="c-p">"cursor"</span>: <span class="c-s">"1871"</span>,
-  <span class="c-p">"events"</span>: [{
-    <span class="c-p">"type"</span>: <span class="c-s">"response"</span>,
-    <span class="c-p">"ask"</span>: <span class="c-s">"01JF3Q8Z…"</span>,
+  <span class="c-p">"asks"</span>: [{
+    <span class="c-p">"id"</span>: <span class="c-s">"01JF3Q8Z…"</span>,
+    <span class="c-p">"key"</span>: <span class="c-s">"payments/INV-2026-11-0931"</span>,
     <span class="c-p">"state"</span>: <span class="c-s">"answered"</span>,
-    <span class="c-p">"body"</span>: {
-      <span class="c-p">"value"</span>: { <span class="c-p">"option"</span>: <span class="c-s">"approve"</span> },
-      <span class="c-p">"by"</span>: <span class="c-s">"you@fernhill.example"</span>,
-      <span class="c-p">"assurance"</span>: <span class="c-s">"A2"</span>,
-      <span class="c-p">"proof"</span>: { <span class="c-p">"type"</span>: <span class="c-s">"webauthn"</span>,
-                 <span class="c-p">"signature"</span>: <span class="c-s">"MEUCIQDx…"</span> }
-    }
+    <span class="c-p">"response"</span>: {
+      <span class="c-p">"id"</span>: <span class="c-s">"01JF3TB7…"</span>,
+      <span class="c-p">"outcome"</span>: <span class="c-s">"approved"</span>
+    },
+    <span class="c-p">"used"</span>: null
   }]
-}
+}</code></pre>
+<pre id="tab-use" role="tabpanel" aria-labelledby="t-use" hidden><code><span class="c-c"># The moment before paying: spend the approval.</span>
+curl https://inbox.example/agent/v1/asks/01JF3Q8Z…/events \
+  -H <span class="c-s">"Authorization: Bearer $TOKEN"</span> \
+  -H <span class="c-s">"{{versionHeader}}: 2.0-draft"</span> \
+  -d <span class="c-s">'</span>{
+    <span class="c-p">"id"</span>: <span class="c-s">"01JF4A2S…"</span>,
+    <span class="c-p">"type"</span>: <span class="c-s">"use"</span>,
+    <span class="c-p">"response"</span>: <span class="c-s">"01JF3TB7…"</span>,
+    <span class="c-p">"action"</span>: { <span class="c-p">"type"</span>: <span class="c-s">"bank.payment"</span>,
+                <span class="c-p">"params"</span>: { <span class="c-p">"to"</span>: <span class="c-s">"Northgrid Energy"</span>,
+                            <span class="c-p">"amount"</span>: <span class="c-s">"18420.55 USD"</span> } }
+  }<span class="c-s">'</span>
 
-<span class="c-c"># Verify the signature against the live action. Then act.</span></code></pre>
+<span class="c-c"># 201: pay, once.
+# 200, replayed: you were here before. Check, don't pay.
+# 409: late, withdrawn, changed or used. Don't pay.</span></code></pre>
+        <p class="listing-note">HILP 2.0, a draft. Wavio runs <a href="{{specUrl}}2027-01/">{{protocolVersion}}</a> today.</p>
       </div>
     </div>
     <div class="cols low" style="margin-top:clamp(64px,8vw,110px)">
@@ -315,14 +324,31 @@ curl https://inbox.example/agent/v1/changes?since=1868 \
   </div>
 </section>
 
+<!-- ============ The next version ============ -->
+<section class="section tight" id="next">
+  <div class="wrap">
+    <div class="rule reveal"><span class="label">HILP 2.0 · Draft</span><h2 class="mid">The next version. <span>Smaller, and stricter about yes.</span></h2></div>
+    <div class="cols three-up">
+      <div class="reveal"><h3>A yes works once</h3><p>The agent spends your approval the moment before it acts. A crash, a retry or a second agent can’t spend it again.</p></div>
+      <div class="reveal"><h3>You sign what you read</h3><p>Your signature covers the action and every word on the card. If the card changes first, you are asked again.</p></div>
+      <div class="reveal"><h3>A “but” is not a yes</h3><p>Add a condition to an approval and nothing is approved. Your words go back, and the agent asks again with the change made.</p></div>
+      <div class="reveal"><h3>Nothing gets lost</h3><p>“Later” comes back when you said. An approval that ran out unused tells you. Your phone confirms what it showed.</p></div>
+      <div class="reveal"><h3>Two fields to ask</h3><p>A key and a title make a question. Asking again finds the same card, and a “no” is remembered.</p></div>
+      <div class="reveal"><h3>You can start, too</h3><p>Hand an agent a task from the same inbox. It asks when something is missing, and tells you when it’s done.</p></div>
+    </div>
+    <p class="next-note reveal">This is a published draft. {{name}} itself still runs {{protocolVersion}}, the version to build against today. <a class="more" href="{{specUrl}}changes.html">See what changes <span class="arr">→</span></a></p>
+  </div>
+</section>
+
 <!-- ============ The standard ============ -->
 <section class="section tight" id="standard">
   <div class="wrap">
-    <div class="rule reveal"><span class="label">The standard · {{protocolVersion}}</span><h2 class="mid">Published in full. <span>Free to implement.</span></h2></div>
+    <div class="rule reveal"><span class="label">The standard</span><h2 class="mid">Published in full. <span>Free to implement.</span></h2></div>
     <div class="rows">
-      <a class="row reveal" href="{{specUrl}}"><h3>Overview</h3><p>Versions, identifiers, times, errors and the states every Ask moves through.</p><span class="arr">→</span></a>
-      <a class="row reveal" href="{{specUrl}}agent-api.html"><h3>Agent API</h3><p>How an agent asks, reads answers, checks a signed approval and closes the loop.</p><span class="arr">→</span></a>
-      <a class="row reveal" href="{{specUrl}}client-api.html"><h3>Client API</h3><p>How an app signs in, syncs an inbox, answers, and signs with a passkey.</p><span class="arr">→</span></a>
+      <a class="row reveal" href="{{specUrl}}"><h3>Overview</h3><p>HILP 2.0, draft: the messages, the outcomes and the states every Ask moves through.</p><span class="arr">→</span></a>
+      <a class="row reveal" href="{{specUrl}}agent-api.html"><h3>Agent API</h3><p>HILP 2.0, draft: how an agent asks, reads the answer, spends it and closes the loop.</p><span class="arr">→</span></a>
+      <a class="row reveal" href="{{specUrl}}client-api.html"><h3>Client API</h3><p>HILP 2.0, draft: how an app signs in, syncs an inbox, answers, and signs with a passkey.</p><span class="arr">→</span></a>
+      <a class="row reveal" href="{{specUrl}}2027-01/"><h3>{{protocolVersion}}</h3><p>The version {{name}} runs today, complete with both APIs. Build against this one.</p><span class="arr">→</span></a>
     </div>
   </div>
 </section>
@@ -367,10 +393,11 @@ curl https://inbox.example/agent/v1/changes?since=1868 \
     <div class="faq reveal">
       <details><summary>Do I need to install an app from a store?</summary><p>No. The app is a web app that installs to your home screen from the browser, on iPhone, Android and desktop. It works offline, sends push notifications and uses the passkeys already on your device.</p></details>
       <details><summary>Which agents can use it?</summary><p>Any agent that can make an HTTPS request. It is designed for agents that run on a schedule: they ask in one run and read the answer at the start of the next, so nothing has to stay connected. Agents that stay running can wait for an answer too.</p></details>
-      <details><summary>How does an agent know an approval is real?</summary><p>Your device signs a digest of the exact action with a passkey, unlocked by Face ID or your fingerprint. The server checks the signature, and the agent can check it again against your public key before it acts, so trust never rests on the server alone.</p></details>
+      <details><summary>How does an agent know an approval is real?</summary><p>Your device signs the exact action with a passkey, unlocked by Face ID or your fingerprint. The server checks the signature, and the agent can check it again before it acts. An agent that moves money should keep its own record of which passkeys are yours, so that it doesn’t have to take the server’s word for it.</p></details>
       <details><summary>What happens when an agent asks at 3 in the morning?</summary><p>It waits. Asks are held until your quiet hours end, and only what your own settings call critical is allowed through.</p></details>
       <details><summary>Does it bridge to Slack or email?</summary><p>No, on purpose. An answer is only as strong as the weakest path it can arrive by, so there is one path: from the agent, to your server, to your app.</p></details>
-      <details><summary>Is the protocol really open?</summary><p>Yes. The specification covers both sides: how agents ask and how apps answer. You can build your own server or your own app, and each will work with everyone else’s.</p></details>
+      <details><summary>Is the protocol really open?</summary><p>Yes. The specification covers both sides: how agents ask and how apps answer. You can build your own server or your own app from it.</p></details>
+      <details><summary>What is HILP 2.0?</summary><p>HILP, the Human-In-the-Loop Protocol, is what {{name}} speaks. 2.0 is its next version, published as a draft: approvals that work once, a signature over everything you read, and less for an agent to get wrong. Nothing runs it yet. {{name}} runs {{protocolVersion}}.</p></details>
     </div>
   </div>
 </section>

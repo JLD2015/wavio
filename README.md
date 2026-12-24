@@ -10,7 +10,8 @@ app can work with any server. This repository holds the protocol's specification
 reference server (`hilpd`) and the web app.
 
 - Website and the published standard: <https://wavio.dev>
-- Status: draft protocol (version `2027-01`) with a working reference server and app.
+- Status: draft protocol (version `2027-01`) with a working reference server and app. The next
+  version, [HILP 2.0](docs/spec/2.0/README.md), is written down but not built.
 
 ## What is here
 

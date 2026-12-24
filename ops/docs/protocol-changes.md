@@ -23,6 +23,11 @@ The Wavio tasks have a seventh copy of the agent side in this repository, `ops/t
 and `ops/docs/asks.md` (agent `mira.server`, topics `server/wavio*`): change it in the same
 PR as the wavio change, the same way.
 
+`docs/spec/2.0/` is the draft of the next version, published on the website first (owner,
+2026-12-24: "For the new HILP protocol update the HILP website first. Don't change the app
+yet."). It is not a finding that the server, the app and the agents don't match it. Build none of
+it until he says so.
+
 ## Compatible or breaking
 
 - **Compatible** (the task decides it, within its own Permissions and limits): an addition that
