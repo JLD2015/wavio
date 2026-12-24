@@ -40,19 +40,28 @@ export async function syncOnce(timeout = 0, signal) {
   }
 }
 
+const ending = new Set();
 async function afterSync(data) {
   const open = (data.counts && data.counts.open) || 0;
   try { if (navigator.setAppBadge) open ? navigator.setAppBadge(open) : navigator.clearAppBadge(); } catch { /* not installed */ }
-  // Answered elsewhere, withdrawn or expired: take its notification away.
+  // Answered, withdrawn or expired: take its notification away. The one that
+  // says it was withdrawn (closed) has to stay up for a while: push.js, tidy.
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (!reg) return;
-    const shown = await reg.getNotifications();
-    for (const n of shown) {
+    for (const n of await reg.getNotifications()) {
       const id = n.data && n.data.ask;
-      if (!id) continue;
+      if (!id || n.data.closed || ending.has(id)) continue;
       const a = await asks.get(id);
-      if (a && !waits(a)) n.close();
+      if (!a || waits(a)) continue;
+      if (!['withdrawn', 'expired', 'resolved'].includes(a.state)) { n.close(); continue; }
+      // The push that replaces this one comes at about the same time as this
+      // sync, and closing works by tag, so closing now could close that one.
+      ending.add(id);
+      setTimeout(async () => {
+        ending.delete(id);
+        for (const m of await reg.getNotifications({ tag: n.tag })) if (!m.data || !m.data.closed) m.close();
+      }, 5000);
     }
   } catch { /* notifications unavailable */ }
 }
@@ -82,7 +91,7 @@ export function start() {
         backoff = Math.min(backoff * 2, 60000);
       }
     }
-    loop = null;
+    if (loop && loop.ctrl === ctrl) loop = null; // a restart has its own by now
   })();
 }
 

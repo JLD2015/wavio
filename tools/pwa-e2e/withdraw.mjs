@@ -3,7 +3,7 @@
 // here through DevTools, as a browser's push service would). The service
 // worker must leave the replacement on screen: Safari revokes the push
 // subscription of a site whose pushes end with no notification showing. The
-// app closes it when it opens. The Ask leaves the inbox, and History shows
+// app closes it some seconds later while it is open, or else when it opens. The Ask leaves the inbox, and History shows
 // who withdrew it and why. Run on a fresh database (deploy/pwa/README.md).
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -47,9 +47,25 @@ const regId = await new Promise((resolve) => {
   sw.on('ServiceWorker.workerRegistrationUpdated', (e) => { const r = e.registrations.find((x) => x.scopeURL.startsWith(APP)); if (r) resolve(r.registrationId); });
 });
 await sw.send('ServiceWorker.deliverPushMessage', { origin: 'http://localhost:8443', registrationId: regId, data: JSON.stringify({ event: 'closed', ask: q.id, urgency: 'low', counts: { open: 0 }, agent: 'Mira (personal)', title: 'Reply to Anna about Friday?' }) });
-await page.waitForTimeout(3000);
-// The app is open, so its sync takes the notification away altogether.
+// Whichever comes first, the sync or the push, the notice shows, stays up for
+// some seconds, and then the open app takes it away.
+await page.waitForTimeout(2500);
+const early = await shown(q.id);
+check('the notice that the Ask was withdrawn stays up at first', early.length === 1 && early[0].closed);
+await page.waitForTimeout(4500);
 check('with the app open, the withdrawn Ask\'s notification goes', (await notes()) === 0);
+
+// Each push restarts the sync: the one before it must end.
+const polls = new Set();
+page.on('request', (r) => { if (/\/sync\?.*timeout=30/.test(r.url())) polls.add(r); });
+page.on('requestfinished', (r) => polls.delete(r));
+page.on('requestfailed', (r) => polls.delete(r));
+for (let i = 0; i < 6; i++) {
+  await sw.send('ServiceWorker.deliverPushMessage', { origin: 'http://localhost:8443', registrationId: regId, data: JSON.stringify({ event: 'closed', ask: '01JTESTRESTARTSTHESYNC' + i, urgency: 'low', counts: { open: 0 } }) });
+  await page.waitForTimeout(300);
+}
+await page.waitForTimeout(700);
+check('one sync is left running after several pushes (' + polls.size + ')', polls.size === 1);
 
 // The service worker on its own, for a notification the app knows nothing
 // about (as when the app is closed): replaced, and left on screen.
@@ -58,7 +74,7 @@ const other2 = '01JTESTNOTKNOWNTOTHEAPP0001';
 for (const tag of [other, other2]) await page.evaluate(async (tag) => (await navigator.serviceWorker.ready).showNotification('Mira', { body: 'x', tag }), tag);
 await sw.send('ServiceWorker.deliverPushMessage', { origin: 'http://localhost:8443', registrationId: regId, data: JSON.stringify({ event: 'closed', ask: other, urgency: 'low', counts: { open: 0 }, agent: 'Mira (personal)', title: 'Reply to Anna about Friday?' }) });
 await sw.send('ServiceWorker.deliverPushMessage', { origin: 'http://localhost:8443', registrationId: regId, data: JSON.stringify({ event: 'closed', ask: other2, urgency: 'low', counts: { open: 0 } }) });
-await page.waitForTimeout(3000);
+await page.waitForTimeout(2000);
 let after = await shown(other);
 check('the closed push replaces the notification and leaves one showing', after.length === 1 && after[0].closed && /^No longer needed: Reply to Anna/.test(after[0].body));
 after = await shown(other2);
@@ -67,7 +83,7 @@ check('a closed push with no preview still leaves a notification showing', after
 // Opening the app takes the replacements away.
 await page.reload();
 await page.waitForSelector('nav.tabs');
-await page.waitForTimeout(1500);
+await page.waitForTimeout(6000);
 check('opening the app closes the "No longer needed" notifications', (await shown(other)).length === 0 && (await shown(other2)).length === 0);
 
 await page.goto(APP + '#/');

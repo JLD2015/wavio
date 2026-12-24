@@ -19,7 +19,7 @@ let me = null;
 async function boot() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register(BASE + 'sw.js', { scope: BASE }).catch(() => {});
   navigator.serviceWorker?.addEventListener('message', (e) => {
-    if (e.data && e.data.type === 'push') sync.restart();
+    if (e.data && e.data.type === 'push') { sync.restart(); push.tidy().catch(() => {}); }
     if (e.data && e.data.type === 'open' && e.data.ask) location.hash = '#/ask/' + e.data.ask;
   });
 
