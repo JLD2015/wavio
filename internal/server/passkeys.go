@@ -15,7 +15,6 @@ import (
 
 	"github.com/jld2015/wavio/internal/crypto"
 	"github.com/jld2015/wavio/internal/ids"
-	"github.com/jld2015/wavio/internal/jcs"
 	"github.com/jld2015/wavio/internal/model"
 	"github.com/jld2015/wavio/internal/webauthn"
 )
@@ -141,8 +140,10 @@ func (s *Server) clientRegisterPasskey(w http.ResponseWriter, r *http.Request, c
 		name = c.DeviceName
 	}
 	err = s.withTx(r.Context(), func(t *txn) error {
-		var others int
-		t.QueryRowContext(t.ctx, `SELECT COUNT(*) FROM devices WHERE principal = ? AND status = 'verified' AND id != ?`, c.Principal, c.Device).Scan(&others)
+		first, err := t.firstDevice(c)
+		if err != nil {
+			return err
+		}
 		status := "pending"
 		var activated any
 		switch {
@@ -150,7 +151,7 @@ func (s *Server) clientRegisterPasskey(w http.ResponseWriter, r *http.Request, c
 			kid := crypto.Thumbprint(cred.JWK)
 			switch {
 			case req.Proof != nil:
-				payload, _ := model.DevicePayload("hilp.passkey.add", c.Principal, c.Device, kid)
+				payload, _ := model.DevicePayload(c.Version, "hilp.passkey.add", c.Principal, c.Device, kid)
 				if _, p := t.verifyPasskey(c.Principal, *req.Proof, payload); p != nil {
 					return p
 				}
@@ -162,7 +163,7 @@ func (s *Server) clientRegisterPasskey(w http.ResponseWriter, r *http.Request, c
 				return &model.Problem{Status: 403, Code: "proof_required", Detail: "a verified device adds a passkey only with a proof by an existing passkey (or its device key) over the hilp.passkey.add payload"}
 			}
 			status, activated = "active", ts(t.now)
-		case others == 0:
+		case first:
 			// The principal's first device is trusted on first use.
 			status, activated = "active", ts(t.now)
 			if _, err := t.ExecContext(t.ctx, `UPDATE devices SET status = 'verified', verified_at = ?, verified_by = 'first-device' WHERE id = ?`, ts(t.now), c.Device); err != nil {
@@ -228,18 +229,42 @@ func (t *txn) verifyPasskey(principal string, as webauthn.Assertion, payload []b
 // advances its counter. The caller has checked whose passkey it is and that
 // it is active.
 func (t *txn) verifyPasskeyChallenge(pk *passkeyRow, as webauthn.Assertion, challenge string) (*passkeyRow, *model.Problem) {
+	n, p := t.assertionCount(pk, as, challenge, pk.SignCount)
+	if p != nil {
+		return nil, p
+	}
+	t.ExecContext(t.ctx, `UPDATE passkeys SET sign_count = ? WHERE id = ?`, n, pk.ID)
+	return pk, nil
+}
+
+// checkAssertion checks a signature that was accepted before.
+func (t *txn) checkAssertion(pk *passkeyRow, as webauthn.Assertion, challenge string) *model.Problem {
+	_, p := t.assertionCount(pk, as, challenge, 0)
+	return p
+}
+
+func (t *txn) assertionCount(pk *passkeyRow, as webauthn.Assertion, challenge string, count uint32) (uint32, *model.Problem) {
 	var j crypto.JWK
 	json.Unmarshal([]byte(pk.JWK), &j)
 	pub, err := crypto.ParseJWK(j)
 	if err != nil {
-		return nil, &model.Problem{Status: 500, Code: "internal", Detail: "stored passkey unreadable"}
+		return 0, &model.Problem{Status: 500, Code: "internal", Detail: "stored passkey unreadable"}
 	}
-	n, err := t.s.rp().VerifyAssertion(as, pub, challenge, pk.SignCount)
+	n, err := t.s.rp().VerifyAssertion(as, pub, challenge, count)
 	if err != nil {
-		return nil, &model.Problem{Status: 422, Code: "bad_signature", Detail: err.Error()}
+		return 0, &model.Problem{Status: 422, Code: "bad_signature", Detail: err.Error()}
 	}
-	t.ExecContext(t.ctx, `UPDATE passkeys SET sign_count = ? WHERE id = ?`, n, pk.ID)
-	return pk, nil
+	return n, nil
+}
+
+// firstDevice reports whether this is the first device of an account that has
+// never had an active passkey: only that one is trusted without anybody
+// vouching for it. An account whose only device signed out is not new.
+func (t *txn) firstDevice(c *clientCtx) (bool, error) {
+	var n int
+	err := t.QueryRowContext(t.ctx, `SELECT (SELECT COUNT(*) FROM devices WHERE principal = ? AND status = 'verified' AND id != ?)
+		+ (SELECT COUNT(*) FROM passkeys WHERE principal = ? AND activated_at IS NOT NULL)`, c.Principal, c.Device, c.Principal).Scan(&n)
+	return n == 0, err
 }
 
 // activateDevice marks a device verified and its pending passkeys active.
@@ -253,8 +278,8 @@ func (t *txn) activateDevice(principal, device, by string) error {
 
 // SelfVerifyPayload is what a device signs with a passkey that is already
 // active (synced from another device) to verify itself.
-func SelfVerifyPayload(principal, device string) []byte {
-	b, _ := jcs.Marshal(map[string]any{"hilp": model.Version, "purpose": "hilp.device.self-verify", "principal": principal, "device": device})
+func SelfVerifyPayload(version, principal, device string) []byte {
+	b, _ := model.DevicePayload(version, "hilp.device.self-verify", principal, device, "")
 	return b
 }
 
@@ -272,7 +297,7 @@ func (s *Server) clientSelfVerify(w http.ResponseWriter, r *http.Request, c *cli
 		return
 	}
 	err := s.withTx(r.Context(), func(t *txn) error {
-		pk, p := t.verifyPasskey(c.Principal, req.Proof, SelfVerifyPayload(c.Principal, c.Device))
+		pk, p := t.verifyPasskey(c.Principal, req.Proof, SelfVerifyPayload(c.Version, c.Principal, c.Device))
 		if p != nil {
 			return p
 		}

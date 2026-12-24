@@ -26,31 +26,37 @@ type askRow struct {
 	Expires, CreatedAt, UpdatedAt         time.Time
 	Reminders                             int
 	Seq                                   int64
+
+	// Proto is the protocol version the Ask was made under, and Key its 2.0
+	// key. The rest is state both versions share.
+	Proto, Key, Always, Previous, UsedEvent string
+	Revision, Repeats                       int
+	DeferredUntil, ReleasedAt, ShownAt      *time.Time
+	UsedAt, NextRepeat                      *time.Time
 }
+
+func (a *askRow) v2() bool { return a.Proto == model.Version2 }
 
 const askCols = `id, agent, principal, body, body_hash, kind, mode, topic, urgency, assurance,
  COALESCE(dedupe,''), COALESCE(digest,''), state, COALESCE(merged_into,''), not_before, next_reminder,
- expires, created_at, updated_at, reminders, seq`
+ expires, created_at, updated_at, reminders, seq,
+ proto, COALESCE(ask_key,''), COALESCE(always,''), COALESCE(previous,''), COALESCE(used_event,''), revision, repeats,
+ deferred_until, released_at, shown_at, used_at, next_repeat`
 
 type scanner interface{ Scan(...any) error }
 
 func scanAsk(sc scanner) (*askRow, error) {
 	var a askRow
-	var nb, nr sql.NullString
+	var nb, nr, du, ra, sa, usa, nrep sql.NullString
 	var exp, ca, ua string
 	err := sc.Scan(&a.ID, &a.Agent, &a.Principal, &a.Body, &a.BodyHash, &a.Kind, &a.Mode, &a.Topic, &a.Urgency,
-		&a.Assurance, &a.Dedupe, &a.Digest, &a.State, &a.MergedInto, &nb, &nr, &exp, &ca, &ua, &a.Reminders, &a.Seq)
+		&a.Assurance, &a.Dedupe, &a.Digest, &a.State, &a.MergedInto, &nb, &nr, &exp, &ca, &ua, &a.Reminders, &a.Seq,
+		&a.Proto, &a.Key, &a.Always, &a.Previous, &a.UsedEvent, &a.Revision, &a.Repeats, &du, &ra, &sa, &usa, &nrep)
 	if err != nil {
 		return nil, err
 	}
-	if nb.Valid {
-		t := parseTS(nb.String)
-		a.NotBefore = &t
-	}
-	if nr.Valid {
-		t := parseTS(nr.String)
-		a.NextReminder = &t
-	}
+	a.NotBefore, a.NextReminder = optTS(nb), optTS(nr)
+	a.DeferredUntil, a.ReleasedAt, a.ShownAt, a.UsedAt, a.NextRepeat = optTS(du), optTS(ra), optTS(sa), optTS(usa), optTS(nrep)
 	a.Expires, a.CreatedAt, a.UpdatedAt = parseTS(exp), parseTS(ca), parseTS(ua)
 	return &a, nil
 }
@@ -176,6 +182,12 @@ func (s *Server) withTx(ctx context.Context, fn func(t *txn) error) error {
 // event appends an event to an Ask's log and moves it to newState ("" keeps
 // the state). Event ids are unique across the server.
 func (t *txn) event(a *askRow, id, typ, actor string, body any, newState string) (*eventRow, error) {
+	return t.eventOf(a, id, typ, actor, body, newState, "")
+}
+
+// eventOf is event for a request that is idempotent by its own bytes: hash is
+// the body hash to compare a repeat with ("" for the stored body's).
+func (t *txn) eventOf(a *askRow, id, typ, actor string, body any, newState, hash string) (*eventRow, error) {
 	if id == "" {
 		id = ids.NewULID()
 	}
@@ -186,7 +198,10 @@ func (t *txn) event(a *askRow, id, typ, actor string, body any, newState string)
 	if newState == "" {
 		newState = a.State
 	}
-	e := &eventRow{ID: id, Ask: a.ID, Principal: a.Principal, Agent: a.Agent, Type: typ, Actor: actor, State: newState, Body: b, BodyHash: bodyHash(b), At: t.now}
+	e := &eventRow{ID: id, Ask: a.ID, Principal: a.Principal, Agent: a.Agent, Type: typ, Actor: actor, State: newState, Body: b, BodyHash: hash, At: t.now}
+	if hash == "" {
+		e.BodyHash = bodyHash(b)
+	}
 	res, err := t.ExecContext(t.ctx, `INSERT INTO events (id, ask, principal, agent, type, actor, state, body, body_hash, at) VALUES (?,?,?,?,?,?,?,?,?,?)`,
 		e.ID, e.Ask, e.Principal, e.Agent, e.Type, e.Actor, e.State, string(b), e.BodyHash, ts(t.now))
 	if err != nil {
@@ -226,6 +241,19 @@ func (t *txn) setReminder(a *askRow, at *time.Time, reminders int) error {
 	return err
 }
 
+// maySend reports whether an Ask may be released or pushed now: any time
+// outside quiet hours, and in them only a critical Ask from an agent the
+// person lets interrupt.
+func (t *txn) maySend(a *askRow, st Settings) bool {
+	return !st.Quiet(t.now) || (a.Urgency == "critical" && t.mayInterrupt(a.Principal, a.Agent))
+}
+
+func (t *txn) mayInterrupt(principal, agent string) bool {
+	var ok bool
+	t.QueryRowContext(t.ctx, `SELECT may_interrupt FROM grants WHERE principal = ? AND agent = ?`, principal, agent).Scan(&ok)
+	return ok
+}
+
 // deliver decides whether a submitted or held Ask is held (not_before, quiet
 // hours) or released to the principal's apps, and pushes when released.
 func (t *txn) deliver(a *askRow, st Settings) error {
@@ -236,7 +264,7 @@ func (t *txn) deliver(a *askRow, st Settings) error {
 	switch {
 	case a.NotBefore != nil && a.NotBefore.After(t.now):
 		hold = "not_before"
-	case st.Quiet(t.now) && !st.BreaksThrough(a.Urgency):
+	case !t.maySend(a, st):
 		hold = "quiet_hours"
 	}
 	if hold != "" {
@@ -252,23 +280,85 @@ func (t *txn) deliver(a *askRow, st Settings) error {
 	if _, err := t.event(a, "", "state", "server", map[string]any{}, model.Delivered); err != nil {
 		return err
 	}
+	a.ReleasedAt = &t.now
+	if _, err := t.ExecContext(t.ctx, `UPDATE asks SET released_at = ? WHERE id = ?`, ts(t.now), a.ID); err != nil {
+		return err
+	}
+	if err := t.announce(a, st); err != nil {
+		return err
+	}
+	return t.mirror(a, model.Delivered)
+}
+
+// announce tells the person about an Ask that waits for them: new, asking
+// something more, raised to critical, or back after "Later". It pushes now, or
+// when quiet hours end, and starts the reminders and a critical Ask's repeats.
+func (t *txn) announce(a *askRow, st Settings) error {
 	next := t.now.Add(time.Duration(st.ReminderHours) * time.Hour)
 	if err := t.setReminder(a, &next, a.Reminders); err != nil {
 		return err
 	}
-	t.pushes = append(t.pushes, pushJob{principal: a.Principal, event: "ask", ask: a.ID, urgency: a.Urgency})
-	return t.mirror(a, model.Delivered)
-}
-
-// notifyOrQueue pushes now, or queues the push for after quiet hours by
-// making a reminder due.
-func (t *txn) notifyOrQueue(a *askRow, st Settings) error {
-	if st.Quiet(t.now) && !st.BreaksThrough(a.Urgency) {
-		now := t.now
-		return t.setReminder(a, &now, a.Reminders)
+	if err := t.setRepeat(a, 0, a.Urgency == "critical"); err != nil {
+		return err
+	}
+	if !t.maySend(a, st) {
+		return t.later(a, "ask")
 	}
 	t.pushes = append(t.pushes, pushJob{principal: a.Principal, event: "ask", ask: a.ID, urgency: a.Urgency})
-	return nil
+	return t.later(a, "")
+}
+
+// later keeps a push for when quiet hours end; "" forgets one.
+func (t *txn) later(a *askRow, event string) error {
+	_, err := t.ExecContext(t.ctx, `UPDATE asks SET pending_push = ? WHERE id = ?`, nullStr(event), a.ID)
+	return err
+}
+
+// tell pushes an event about a closed Ask, once, after quiet hours.
+func (t *txn) tell(a *askRow, st Settings, event string) error {
+	if st.Quiet(t.now) {
+		return t.later(a, event)
+	}
+	t.pushes = append(t.pushes, pushJob{principal: a.Principal, event: event, ask: a.ID, urgency: "normal"})
+	return t.later(a, "")
+}
+
+// repeatAfter is how long after each push a critical Ask that nobody opened is
+// pushed again: at 5, 15 and 30 minutes, and then every hour.
+func repeatAfter(n int) time.Duration {
+	if steps := []time.Duration{5, 10, 15}; n < len(steps) {
+		return steps[n] * time.Minute
+	}
+	return time.Hour
+}
+
+// setRepeat schedules repeat n (from 0) of a critical Ask, or stops them.
+func (t *txn) setRepeat(a *askRow, n int, on bool) error {
+	a.Repeats, a.NextRepeat = n, nil
+	if on {
+		at := t.now.Add(repeatAfter(n))
+		a.NextRepeat = &at
+	}
+	_, err := t.ExecContext(t.ctx, `UPDATE asks SET repeats = ?, next_repeat = ? WHERE id = ?`, n, nullTS(a.NextRepeat), a.ID)
+	return err
+}
+
+// quieten stops everything that would remind the person of an Ask.
+func (t *txn) quieten(a *askRow) error {
+	if err := t.setReminder(a, nil, a.Reminders); err != nil {
+		return err
+	}
+	if err := t.setRepeat(a, 0, false); err != nil {
+		return err
+	}
+	return t.later(a, "")
+}
+
+// setDeferred puts an Ask off until a time, or ends that (nil).
+func (t *txn) setDeferred(a *askRow, until *time.Time) error {
+	a.DeferredUntil = until
+	_, err := t.ExecContext(t.ctx, `UPDATE asks SET deferred_until = ? WHERE id = ?`, nullTS(until), a.ID)
+	return err
 }
 
 func (t *txn) syncPush(principal string) {
@@ -345,40 +435,78 @@ func (t *txn) promote(a *askRow) error {
 		return t.deliver(heir, st)
 	}
 	next := t.now.Add(time.Duration(st.ReminderHours) * time.Hour)
-	return t.setReminder(heir, &next, heir.Reminders)
+	if err := t.setReminder(heir, &next, heir.Reminders); err != nil {
+		return err
+	}
+	return t.setRepeat(heir, 0, heir.Urgency == "critical" && heir.State == model.Delivered)
 }
 
-// Tick expires Asks, releases held ones and sends reminders. Run calls it.
+// expire closes an Ask whose time has passed: nobody answered it, or it is an
+// approval that nobody used, which the person is told.
+func (t *txn) expire(a *askRow) error {
+	prev := a.State
+	unused := a.v2() && a.Kind == "approval" && prev == model.Answered
+	reason := "expires passed"
+	if unused {
+		reason = "approved, but not used in time"
+	}
+	if _, err := t.event(a, "", "state", "server", map[string]any{"reason": reason}, model.Expired); err != nil {
+		return err
+	}
+	if err := t.quieten(a); err != nil {
+		return err
+	}
+	st, err := t.settings(a.Principal)
+	if err != nil {
+		return err
+	}
+	switch {
+	case unused:
+		return t.tell(a, st, "unused")
+	case a.Always != "":
+		// It ran out with a wish on it, so the wish was not kept.
+		return t.tell(a, st, "rule_not_kept")
+	case a.MergedInto == "":
+		if err := t.promote(a); err != nil {
+			return err
+		}
+		t.closedPush(a, prev)
+	}
+	return nil
+}
+
+// overdue reports whether an Ask's time has passed: unanswered, or approved
+// and never used. Any other answer waits for its agent.
+func (t *txn) overdue(a *askRow) (bool, error) {
+	if model.Terminal(a.State) || a.Expires.After(t.now) {
+		return false, nil
+	}
+	if a.State != model.Answered {
+		return true, nil
+	}
+	if !a.v2() || a.Kind != "approval" || a.UsedAt != nil {
+		return false, nil
+	}
+	r, err := latestResponse(t.ctx, t, a.ID)
+	return err == nil && r != nil && r.Outcome == "approved", err
+}
+
+// latestResponse is the last response the server accepted on an Ask, as it is
+// stored, or nil.
+func latestResponse(ctx context.Context, q queryer, ask string) (*model.Response, error) {
+	evs, err := queryEvents(ctx, q, `ask = ? AND type = 'response' ORDER BY seq DESC LIMIT 1`, ask)
+	if err != nil || len(evs) == 0 {
+		return nil, err
+	}
+	var r model.Response
+	return &r, json.Unmarshal(evs[0].Body, &r)
+}
+
+// Tick expires Asks, releases held ones, brings back what was put off, and
+// sends reminders and repeats. Run calls it.
 func (s *Server) Tick(ctx context.Context) error {
 	return s.withTx(ctx, func(t *txn) error {
 		now := ts(t.now)
-		expired, err := queryAsks(ctx, t, `state IN ('submitted','held','delivered','seen','input_required') AND expires <= ?`, now)
-		if err != nil {
-			return err
-		}
-		for _, a := range expired {
-			// An earlier promote in this loop may have changed the row.
-			if a, err = loadAsk(ctx, t, a.ID); err != nil {
-				return err
-			}
-			if model.Terminal(a.State) {
-				continue
-			}
-			prev := a.State
-			if _, err := t.event(a, "", "state", "server", map[string]any{"reason": "expires passed"}, model.Expired); err != nil {
-				return err
-			}
-			if a.MergedInto == "" {
-				if err := t.promote(a); err != nil {
-					return err
-				}
-				t.closedPush(a, prev)
-			}
-		}
-		held, err := queryAsks(ctx, t, `state IN ('submitted','held') AND merged_into IS NULL`)
-		if err != nil {
-			return err
-		}
 		cache := map[string]Settings{}
 		get := func(p string) (Settings, error) {
 			if st, ok := cache[p]; ok {
@@ -388,27 +516,81 @@ func (s *Server) Tick(ctx context.Context) error {
 			cache[p] = st
 			return st, err
 		}
-		for _, a := range held {
-			st, err := get(a.Principal)
+		// each runs fn on every Ask that matches, read afresh: an earlier one
+		// (a promote) may have changed it.
+		each := func(where string, args []any, fn func(a *askRow, st Settings) error) error {
+			list, err := queryAsks(ctx, t, where, args...)
 			if err != nil {
 				return err
 			}
-			if err := t.deliver(a, st); err != nil {
+			for _, a := range list {
+				if a, err = loadAsk(ctx, t, a.ID); err != nil {
+					return err
+				}
+				st, err := get(a.Principal)
+				if err != nil {
+					return err
+				}
+				if err := fn(a, st); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+
+		if err := each(`state NOT IN ('resolved','expired','withdrawn') AND expires <= ?`, []any{now}, func(a *askRow, _ Settings) error {
+			if due, err := t.overdue(a); err != nil || !due {
 				return err
 			}
-		}
-		due, err := queryAsks(ctx, t, `state IN ('delivered','seen','input_required') AND merged_into IS NULL AND next_reminder <= ?`, now)
-		if err != nil {
+			return t.expire(a)
+		}); err != nil {
 			return err
 		}
-		for _, a := range due {
-			st, err := get(a.Principal)
-			if err != nil {
+		if err := each(`state IN ('submitted','held') AND merged_into IS NULL`, nil, func(a *askRow, st Settings) error {
+			return t.deliver(a, st)
+		}); err != nil {
+			return err
+		}
+		const waiting = `state IN ('delivered','seen','input_required') AND merged_into IS NULL`
+		// Back after "Later".
+		if err := each(waiting+` AND deferred_until <= ?`, []any{now}, func(a *askRow, st Settings) error {
+			if !t.maySend(a, st) {
+				return nil
+			}
+			if _, err := t.event(a, "", "state", "server", map[string]any{"reason": "put off until now"}, ""); err != nil {
 				return err
 			}
-			if st.Quiet(t.now) && !st.BreaksThrough(a.Urgency) {
-				continue
+			if err := t.setDeferred(a, nil); err != nil {
+				return err
 			}
+			return t.announce(a, st)
+		}); err != nil {
+			return err
+		}
+		// Pushes that waited for quiet hours to end.
+		if err := each(`pending_push IS NOT NULL`, nil, func(a *askRow, st Settings) error {
+			if !t.maySend(a, st) {
+				return nil
+			}
+			var ev string
+			if err := t.QueryRowContext(ctx, `SELECT COALESCE(pending_push,'') FROM asks WHERE id = ?`, a.ID).Scan(&ev); err != nil || ev == "" {
+				return err
+			}
+			if ev != "ask" && st.Quiet(t.now) {
+				return nil
+			}
+			if ev != "ask" || (model.Answerable(a.State) && a.DeferredUntil == nil) {
+				urgency := a.Urgency
+				if ev != "ask" {
+					urgency = "normal"
+				}
+				t.pushes = append(t.pushes, pushJob{principal: a.Principal, event: ev, ask: a.ID, urgency: urgency})
+			}
+			return t.later(a, "")
+		}); err != nil {
+			return err
+		}
+		remind := func(a *askRow, st Settings) error {
 			n := a.Reminders + 1
 			urgency := a.Urgency
 			if n >= st.EscalateAfter && urgency == "low" {
@@ -421,13 +603,32 @@ func (s *Server) Tick(ctx context.Context) error {
 			if _, err := t.event(a, "", "reminded", "server", map[string]any{"count": n, "urgency": urgency}, ""); err != nil {
 				return err
 			}
+			t.pushes = append(t.pushes, pushJob{principal: a.Principal, event: "reminder", ask: a.ID, urgency: urgency})
 			next := t.now.Add(time.Duration(st.ReminderHours) * time.Hour)
-			if err := t.setReminder(a, &next, n); err != nil {
+			return t.setReminder(a, &next, n)
+		}
+		// A critical Ask nobody has opened.
+		if err := each(waiting+` AND deferred_until IS NULL AND next_repeat <= ?`, []any{now}, func(a *askRow, st Settings) error {
+			if !t.maySend(a, st) {
+				return nil
+			}
+			if err := remind(a, st); err != nil {
 				return err
 			}
-			t.pushes = append(t.pushes, pushJob{principal: a.Principal, event: "reminder", ask: a.ID, urgency: urgency})
+			return t.setRepeat(a, a.Repeats+1, true)
+		}); err != nil {
+			return err
 		}
-		return nil
+		if err := each(waiting+` AND deferred_until IS NULL AND next_reminder <= ?`, []any{now}, func(a *askRow, st Settings) error {
+			if !t.maySend(a, st) {
+				return nil
+			}
+			return remind(a, st)
+		}); err != nil {
+			return err
+		}
+		_, err := t.ExecContext(ctx, `DELETE FROM receipts WHERE created_at < ?`, ts(t.now.Add(-7*24*time.Hour)))
+		return err
 	})
 }
 
@@ -446,7 +647,7 @@ type FollowUp struct {
 	Title          string                `json:"title"`
 	Detail         string                `json:"detail,omitempty"`
 	Facts          []model.Fact          `json:"facts,omitempty"`
-	Answer         *model.AnswerSpec     `json:"answer"`
+	Answer         *model.AnswerSpec     `json:"answer,omitempty"`
 	Recommendation *model.Recommendation `json:"recommendation,omitempty"`
 	At             time.Time             `json:"at"`
 }
@@ -456,7 +657,17 @@ type Resolution struct {
 	Response string    `json:"response,omitempty"`
 	Result   string    `json:"result"`
 	Text     string    `json:"text"`
+	Rule     *Rule     `json:"rule,omitempty"`
 	At       time.Time `json:"at"`
+}
+
+// Rule is what became of a lasting answer: the words the agent's instructions
+// now hold, or why they don't.
+type Rule struct {
+	Kept bool   `json:"kept"`
+	Text string `json:"text"`
+	// Wish is what the person said, so that the two can be shown together.
+	Wish string `json:"wish,omitempty"`
 }
 
 type Withdrawal struct {
@@ -483,6 +694,18 @@ type AskView struct {
 	Updated    time.Time        `json:"updated"`
 	Version    string           `json:"version"`
 	Log        []*eventRow      `json:"log,omitempty"`
+
+	// The answers its follow-ups asked for, by follow-up id.
+	followUps map[string]*model.AnswerSpec
+	events    []*eventRow
+}
+
+// specOf is the answer a response replies to.
+func (v *AskView) specOf(r *model.Response) *model.AnswerSpec {
+	if f, ok := v.followUps[r.FollowUp]; ok && r.FollowUp != "" {
+		return f
+	}
+	return v.Answer
 }
 
 type askUpdate struct {
@@ -492,6 +715,28 @@ type askUpdate struct {
 	Urgency   *string       `json:"urgency,omitempty"`
 	Expires   *time.Time    `json:"expires,omitempty"`
 	NotBefore *time.Time    `json:"not_before,omitempty"`
+}
+
+// apply puts an update's changes on an Ask.
+func (u askUpdate) apply(a *model.Ask) {
+	if u.Title != nil {
+		a.Title = *u.Title
+	}
+	if u.Detail != nil {
+		a.Detail = *u.Detail
+	}
+	if u.Facts != nil {
+		a.Facts = *u.Facts
+	}
+	if u.Urgency != nil {
+		a.Urgency = *u.Urgency
+	}
+	if u.Expires != nil {
+		a.Expires = *u.Expires
+	}
+	if u.NotBefore != nil {
+		a.NotBefore = u.NotBefore
+	}
 }
 
 func (s *Server) agentInfo(ctx context.Context, q queryer, id string) AgentInfo {
@@ -516,42 +761,39 @@ func (s *Server) view(ctx context.Context, q queryer, a *askRow, withLog bool, f
 		case "updated":
 			var u askUpdate
 			json.Unmarshal(e.Body, &u)
-			if u.Title != nil {
-				v.Title = *u.Title
-			}
-			if u.Detail != nil {
-				v.Detail = *u.Detail
-			}
-			if u.Facts != nil {
-				v.Facts = *u.Facts
-			}
-			if u.Expires != nil {
-				v.Expires = *u.Expires
-			}
-			if u.NotBefore != nil {
-				v.NotBefore = u.NotBefore
-			}
+			u.apply(&v.Ask)
+			v.Urgency = a.Urgency
+		case "update":
+			var u ask2Update
+			json.Unmarshal(e.Body, &u)
+			u.apply(&v.Ask)
+			v.Urgency = a.Urgency
 		case "follow_up":
 			var f FollowUp
 			json.Unmarshal(e.Body, &f)
 			f.At = e.At
 			v.FollowUp = &f
+			if v.followUps == nil {
+				v.followUps = map[string]*model.AnswerSpec{}
+			}
+			v.followUps[f.ID] = f.Answer
 		case "response":
 			var r model.Response
 			json.Unmarshal(e.Body, &r)
 			v.Responses = append(v.Responses, r)
-		case "resolved":
+		case "resolved", "resolve":
 			var r Resolution
 			json.Unmarshal(e.Body, &r)
 			r.At = e.At
 			v.Resolution = &r
-		case "withdrawn":
+		case "withdrawn", "withdraw":
 			var w Withdrawal
 			json.Unmarshal(e.Body, &w)
 			w.At = e.At
 			v.Withdrawal = &w
 		}
 	}
+	v.events = evs
 	if withLog {
 		v.Log = evs
 	}

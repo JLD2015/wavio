@@ -89,7 +89,7 @@ func TestValues(t *testing.T) {
 	}
 	for _, c := range ok {
 		r := &Response{ID: "01JF3Q8Z5W7G2K4M9P6R1T3V5X", Outcome: "answered", Value: json.RawMessage(c.value), At: now}
-		if p := ValidateResponse(r, spec(c.spec), now); p != nil {
+		if p := ValidateResponse(r, spec(c.spec), now, now.Add(48*time.Hour)); p != nil {
 			t.Errorf("%s %s: %v", c.spec, c.value, p)
 		}
 	}
@@ -111,7 +111,7 @@ func TestValues(t *testing.T) {
 	}
 	for _, c := range bad {
 		r := &Response{ID: "01JF3Q8Z5W7G2K4M9P6R1T3V5X", Outcome: "answered", Value: json.RawMessage(c.value), At: now}
-		if p := ValidateResponse(r, c.spec, now); p == nil {
+		if p := ValidateResponse(r, c.spec, now, now.Add(48*time.Hour)); p == nil {
 			t.Errorf("%s accepted", c.value)
 		}
 	}

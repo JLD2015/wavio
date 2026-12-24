@@ -16,8 +16,9 @@ import (
 )
 
 type agentCtx struct {
-	ID   string
-	Name string
+	ID      string
+	Name    string
+	Version string // of the protocol, as this request speaks it
 }
 
 type agentHandler func(w http.ResponseWriter, r *http.Request, ag *agentCtx)
@@ -33,11 +34,21 @@ func (s *Server) agentAuth(h agentHandler) http.Handler {
 		}
 		var ag agentCtx
 		var enabled bool
-		err := s.db.QueryRowContext(r.Context(), `SELECT id, display_name, enabled FROM agents WHERE token_hash = ?`, ids.Hash(tok)).Scan(&ag.ID, &ag.Name, &enabled)
+		var seen, version string
+		err := s.db.QueryRowContext(r.Context(), `SELECT id, display_name, enabled, COALESCE(last_seen,''), COALESCE(version,'') FROM agents WHERE token_hash = ?`, ids.Hash(tok)).Scan(&ag.ID, &ag.Name, &enabled, &seen, &version)
 		if err != nil || !enabled {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="hilp-agent", error="invalid_token"`)
 			problem(w, 401, "unauthorized", "unknown or disabled agent token")
 			return
+		}
+		ag.Version = r.Header.Get("HILP-Version")
+		// An agent has moved to 2.0 once it has spoken it, and stays moved: one
+		// token can serve several programs, which move one by one.
+		if version != model.Version2 {
+			version = ag.Version
+		}
+		if now := s.now(); parseTS(seen).Before(now.Add(-time.Minute)) || version == model.Version2 && ag.Version == version {
+			s.db.ExecContext(r.Context(), `UPDATE agents SET last_seen = ?, version = ? WHERE id = ?`, ts(now), version, ag.ID)
 		}
 		h(w, r, &ag)
 	})
@@ -52,19 +63,26 @@ func bearer(r *http.Request) (string, bool) {
 }
 
 func (s *Server) agentMe(w http.ResponseWriter, r *http.Request, ag *agentCtx) {
-	rows, err := s.db.QueryContext(r.Context(), `SELECT principal FROM grants WHERE agent = ? AND allowed = 1`, ag.ID)
+	rows, err := s.db.QueryContext(r.Context(), `SELECT principal, may_interrupt FROM grants WHERE agent = ? AND allowed = 1 ORDER BY principal`, ag.ID)
 	if err != nil {
 		s.internal(w, err)
 		return
 	}
 	defer rows.Close()
 	ps := []string{}
+	interrupts := true
 	for rows.Next() {
 		var p string
-		rows.Scan(&p)
+		var may bool
+		rows.Scan(&p, &may)
 		ps = append(ps, p)
+		interrupts = interrupts && may
 	}
-	writeJSON(w, 200, map[string]any{"id": ag.ID, "name": ag.Name, "operator": model.Operator(ag.ID), "principals": ps})
+	out := map[string]any{"id": ag.ID, "name": ag.Name, "operator": model.Operator(ag.ID), "principals": ps}
+	if ag.Version == model.Version2 {
+		out["may_interrupt"] = interrupts && len(ps) > 0
+	}
+	writeJSON(w, 200, out)
 }
 
 // agentPutAsk creates an Ask. PUT is idempotent by the Ask's id: the same
@@ -121,17 +139,13 @@ func (s *Server) agentPutAsk(w http.ResponseWriter, r *http.Request, ag *agentCt
 		if err != nil {
 			return err
 		}
-		body, _ := json.Marshal(ask)
-		a := &askRow{ID: ask.ID, Agent: ag.ID, Principal: ask.Principal, Body: string(body), BodyHash: hash, Kind: ask.Kind, Mode: ask.Mode,
+		a := &askRow{ID: ask.ID, Agent: ag.ID, Principal: ask.Principal, BodyHash: hash, Kind: ask.Kind, Mode: ask.Mode,
 			Topic: ask.Topic, Urgency: ask.Urgency, Assurance: ask.Assurance, Dedupe: ask.Dedupe, State: model.Submitted,
-			NotBefore: ask.NotBefore, Expires: ask.Expires, CreatedAt: now, UpdatedAt: now}
+			NotBefore: ask.NotBefore, Expires: ask.Expires, Proto: model.Version}
 		if ask.Action != nil {
 			a.Digest = ask.Action.Digest
 		}
-		if _, err := t.ExecContext(t.ctx, `INSERT INTO asks (id, agent, principal, body, body_hash, kind, mode, topic, urgency, assurance, dedupe, digest, state, not_before, expires, created_at, updated_at)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			a.ID, a.Agent, a.Principal, a.Body, a.BodyHash, a.Kind, a.Mode, a.Topic, a.Urgency, a.Assurance, nullStr(a.Dedupe), nullStr(a.Digest),
-			a.State, nullTS(a.NotBefore), ts(a.Expires), ts(now), ts(now)); err != nil {
+		if err := t.insert(a, &ask); err != nil {
 			return err
 		}
 		if _, err := t.event(a, "", "created", ag.ID, map[string]any{}, model.Submitted); err != nil {
@@ -157,7 +171,9 @@ func (s *Server) agentPutAsk(w http.ResponseWriter, r *http.Request, ag *agentCt
 }
 
 // dedupe merges a new Ask into an open one with the same dedupe key, from
-// the same operator, of the same kind and bound to the same action.
+// the same operator, of the same kind and bound to the same action. One more
+// urgent than the open one is never merged: it gets its own card and push. An
+// approval is never merged into another agent's.
 func (t *txn) dedupe(a *askRow) (bool, error) {
 	if a.Dedupe == "" {
 		return false, nil
@@ -169,7 +185,8 @@ func (t *txn) dedupe(a *askRow) (bool, error) {
 		return false, err
 	}
 	for _, c := range cands {
-		if model.Operator(c.Agent) != model.Operator(a.Agent) {
+		if model.Operator(c.Agent) != model.Operator(a.Agent) || model.UrgencyRank(a.Urgency) > model.UrgencyRank(c.Urgency) ||
+			(a.Kind == "approval" && c.Agent != a.Agent) {
 			continue
 		}
 		if _, err := t.ExecContext(t.ctx, `UPDATE asks SET merged_into = ? WHERE id = ?`, c.ID, a.ID); err != nil {
@@ -213,7 +230,7 @@ func (s *Server) txError(w http.ResponseWriter, err error) bool {
 
 func (s *Server) agentGetAsk(w http.ResponseWriter, r *http.Request, ag *agentCtx) {
 	a, err := loadAsk(r.Context(), s.db, r.PathValue("id"))
-	if err != nil || a.Agent != ag.ID {
+	if err != nil || a.Agent != ag.ID || a.v2() {
 		problem(w, 404, "not_found", "no such Ask")
 		return
 	}
@@ -262,7 +279,7 @@ func (s *Server) agentPostEvent(w http.ResponseWriter, r *http.Request, ag *agen
 	status := 201
 	err := s.withTx(r.Context(), func(t *txn) error {
 		a, err := loadAsk(t.ctx, t, r.PathValue("id"))
-		if err != nil || a.Agent != ag.ID {
+		if err != nil || a.Agent != ag.ID || a.v2() {
 			return errNotFound
 		}
 		// Idempotent by event id.
@@ -300,6 +317,12 @@ func (s *Server) agentPostEvent(w http.ResponseWriter, r *http.Request, ag *agen
 			if ev.Recommendation == nil {
 				probe.Kind = "notice"
 			}
+			if ev.Detail != nil {
+				probe.Detail = *ev.Detail
+			}
+			if ev.Facts != nil {
+				probe.Facts = *ev.Facts
+			}
 			if p := probe.Validate(t.now); p != nil {
 				return p
 			}
@@ -321,7 +344,10 @@ func (s *Server) agentPostEvent(w http.ResponseWriter, r *http.Request, ag *agen
 			if _, err := t.event(a, ev.ID, "follow_up", ag.ID, fu, model.InputRequired); err != nil {
 				return err
 			}
-			if err := t.notifyOrQueue(a, st); err != nil {
+			if err := t.setRevision(a); err != nil {
+				return err
+			}
+			if err := t.announce(a, st); err != nil {
 				return err
 			}
 		case "withdraw":
@@ -333,6 +359,9 @@ func (s *Server) agentPostEvent(w http.ResponseWriter, r *http.Request, ag *agen
 			}
 			prev := a.State
 			if _, err := t.event(a, ev.ID, "withdrawn", ag.ID, Withdrawal{ID: ev.ID, Reason: ev.Reason, SupersededBy: ev.SupersededBy}, model.Withdrawn); err != nil {
+				return err
+			}
+			if err := t.quieten(a); err != nil {
 				return err
 			}
 			if a.MergedInto == "" {
@@ -359,6 +388,9 @@ func (s *Server) agentPostEvent(w http.ResponseWriter, r *http.Request, ag *agen
 				}
 			}
 			if _, err := t.event(a, ev.ID, "resolved", ag.ID, Resolution{ID: ev.ID, Response: ev.Response, Result: ev.Result, Text: ev.Text}, model.Resolved); err != nil {
+				return err
+			}
+			if err := t.quieten(a); err != nil {
 				return err
 			}
 			if a.MergedInto == "" {
@@ -421,27 +453,14 @@ func (t *txn) applyUpdate(a *askRow, ev *agentEvent, st Settings) error {
 	if u == (askUpdate{}) {
 		return &model.Problem{Status: 422, Code: "invalid", Detail: "an update changes title, detail, facts, urgency, expires or not_before"}
 	}
-	// Check the result as a whole with the same rules as a new Ask.
-	var ask model.Ask
-	json.Unmarshal([]byte(a.Body), &ask)
-	if u.Title != nil {
-		ask.Title = *u.Title
+	// Check the result as a whole, earlier updates included, with the same
+	// rules as a new Ask.
+	v, err := t.s.view(t.ctx, t, a, false, false)
+	if err != nil {
+		return err
 	}
-	if u.Detail != nil {
-		ask.Detail = *u.Detail
-	}
-	if u.Facts != nil {
-		ask.Facts = *u.Facts
-	}
-	if u.Urgency != nil {
-		ask.Urgency = *u.Urgency
-	}
-	if u.Expires != nil {
-		ask.Expires = *u.Expires
-	}
-	if u.NotBefore != nil {
-		ask.NotBefore = u.NotBefore
-	}
+	ask := v.Ask
+	u.apply(&ask)
 	if p := ask.Validate(t.now); p != nil {
 		return p
 	}
@@ -452,31 +471,19 @@ func (t *txn) applyUpdate(a *askRow, ev *agentEvent, st Settings) error {
 		ask.Urgency, ts(ask.Expires), nullTS(ask.NotBefore), a.ID); err != nil {
 		return err
 	}
-	raised := ask.Urgency != a.Urgency && urgencyRank(ask.Urgency) > urgencyRank(a.Urgency)
-	a.Urgency, a.Expires, a.NotBefore = ask.Urgency, ask.Expires, ask.NotBefore
-	if a.MergedInto != "" {
-		return nil
-	}
-	switch a.State {
-	case model.Submitted, model.Held:
-		return t.deliver(a, st)
-	default:
-		if raised {
-			return t.notifyOrQueue(a, st)
+	if u.Title != nil || u.Detail != nil || u.Facts != nil || u.Expires != nil {
+		if err := t.setRevision(a); err != nil {
+			return err
 		}
-		t.syncPush(a.Principal)
 	}
-	return nil
+	return t.updated(a, ask.Urgency, ask.Expires, ask.NotBefore, st)
 }
 
-func urgencyRank(u string) int {
-	switch u {
-	case "low":
-		return 0
-	case "critical":
-		return 2
-	}
-	return 1
+// setRevision counts a change to what the person reads or answers.
+func (t *txn) setRevision(a *askRow) error {
+	a.Revision++
+	_, err := t.ExecContext(t.ctx, `UPDATE asks SET revision = ? WHERE id = ?`, a.Revision, a.ID)
+	return err
 }
 
 // agentChanges is the sync call: every event on this agent's Asks after the
@@ -492,7 +499,9 @@ func (s *Server) agentChanges(w http.ResponseWriter, r *http.Request, ag *agentC
 	deadline := time.Now().Add(time.Duration(timeout) * time.Second)
 	for {
 		wake := s.waiters.wait("a:" + ag.ID)
-		evs, err := queryEvents(r.Context(), s.db, `agent = ? AND ask IS NOT NULL AND seq > ? ORDER BY seq LIMIT ?`, ag.ID, since, limit+1)
+		// A 2027-01 program can't read an Ask made under 2.0.
+		evs, err := queryEvents(r.Context(), s.db, `agent = ? AND ask IS NOT NULL AND seq > ?
+			AND (? OR ask IN (SELECT id FROM asks WHERE agent = ? AND proto = ?)) ORDER BY seq LIMIT ?`, ag.ID, since, ag.Version == model.Version2, ag.ID, model.Version, limit+1)
 		if err != nil {
 			s.internal(w, err)
 			return
@@ -508,6 +517,15 @@ func (s *Server) agentChanges(w http.ResponseWriter, r *http.Request, ag *agentC
 			}
 			if evs == nil {
 				evs = []*eventRow{}
+			}
+			if ag.Version == model.Version2 {
+				out, err := s.events2(r.Context(), s.db, evs)
+				if err != nil {
+					s.internal(w, err)
+					return
+				}
+				writeJSON(w, 200, map[string]any{"cursor": strconv.FormatInt(cursor, 10), "more": more, "events": out})
+				return
 			}
 			writeJSON(w, 200, map[string]any{"cursor": strconv.FormatInt(cursor, 10), "more": more, "events": evs})
 			return

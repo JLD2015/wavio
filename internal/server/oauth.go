@@ -33,20 +33,19 @@ func (s *Server) handleDiscovery(w http.ResponseWriter, r *http.Request) {
 	base := s.cfg.PublicURL
 	writeJSON(w, 200, map[string]any{
 		"hilp": map[string]any{
-			"versions":             []string{model.Version},
+			"versions":             model.Versions,
 			"server":               base,
 			"agent_api":            base + "/agent/v1",
 			"client_api":           base + "/client/v1",
 			"authorization_server": base,
-			"features":             []string{"sync", "long-poll", "passkeys", "device-keys", "web-push", "standing-rules", "dedupe", "follow-ups", "unifiedpush"},
+			"kinds":                append(append([]string{}, model.Kinds2...), "task"),
+			"answer_types":         model.AnswerTypes2,
+			"signature_algs":       []string{"ES256"},
+			"features":             []string{"sync", "long-poll", "passkeys", "web-push", "follow-ups", "tasks"},
 			"web_push":             map[string]any{"vapid_public_key": s.vapid.PublicKey()},
 			"webauthn":             map[string]any{"rp_id": s.rp().ID, "origin": s.rp().Origin},
 			"pwa":                  map[string]any{"url": base + "/app/", "client_id": s.pwaClientID()},
 			"extensions":           []string{},
-			"answer_types":         model.AnswerTypes,
-			"kinds":                model.Kinds,
-			"assurance":            []string{"A1", "A2"},
-			"signature_algs":       []string{"ES256"},
 		},
 	})
 }

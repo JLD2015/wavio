@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jld2015/wavio/internal/model"
 	"github.com/jld2015/wavio/internal/webauthn"
 )
 
@@ -100,7 +101,7 @@ func TestPasskeySignIn(t *testing.T) {
 			return e.passkeyGrant(key.Get(e.signInOptions()), "https://other.example/app.json", "")
 		},
 		"self-made challenge": func() (int, map[string]any) {
-			return e.passkeyGrant(key.Get(webauthn.Challenge(SelfVerifyPayload(principal, phone.device))), pwa, "")
+			return e.passkeyGrant(key.Get(webauthn.Challenge(SelfVerifyPayload(model.Version, principal, phone.device))), pwa, "")
 		},
 		"registration challenge": func() (int, map[string]any) {
 			return e.passkeyGrant(key.Get(e.srv.regChallenge(&clientCtx{}, e.clk.Now())), pwa, "")

@@ -162,7 +162,7 @@ func TestPWAPasskeysAndWebPush(t *testing.T) {
 	if code := e.do("GET", "/client/v1/sync", laptop.token, nil, nil); code != 403 {
 		t.Fatalf("new device synced before verification: %d", code)
 	}
-	selfAs := passkey.Get(webauthn.Challenge(SelfVerifyPayload(principal, laptop.device)))
+	selfAs := passkey.Get(webauthn.Challenge(SelfVerifyPayload(model.Version, principal, laptop.device)))
 	var d deviceView
 	if code := e.do("POST", "/client/v1/device/verify-self", laptop.token, map[string]any{"proof": selfAs}, &d); code != 200 || d.Status != "verified" {
 		t.Fatalf("self-verify %d %+v", code, d)
@@ -179,7 +179,7 @@ func TestPWAPasskeysAndWebPush(t *testing.T) {
 	if td.Status != "pending" || td.Passkey.Status != "pending" {
 		t.Fatalf("second passkey: %+v", td)
 	}
-	vp, _ := model.DevicePayload("hilp.device.verify", principal, tablet.device, td.Passkey.KeyID)
+	vp, _ := model.DevicePayload(model.Version, "hilp.device.verify", principal, tablet.device, td.Passkey.KeyID)
 	if code := e.do("POST", "/client/v1/devices/"+tablet.device+"/verify", phone.token, map[string]any{"proof": passkey.Get(webauthn.Challenge(vp))}, nil); code != 204 {
 		t.Fatalf("verify tablet %d", code)
 	}

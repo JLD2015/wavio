@@ -6,8 +6,8 @@
 //	hilpd principal add <address> [name]
 //	hilpd principal passwd <address>
 //	hilpd principal totp <address> on|off
-//	hilpd agent add <agent-address> <principal> [name]
-//	hilpd agent grant <agent-address> <principal>
+//	hilpd agent add <agent-address> <principal> --may-interrupt=yes|no [name]
+//	hilpd agent grant <agent-address> <principal> --may-interrupt=yes|no
 //	hilpd agent token <agent-address>   rotate the agent's token
 //	hilpd agent disable|enable <agent-address>
 //	hilpd agent list
@@ -67,12 +67,14 @@ func run(args []string) error {
 		return usage()
 	}
 	if args[0] == "healthcheck" {
+		// Is it serving? /healthz also fails while something critical waits
+		// unseen, which a restart would not fix.
 		c := &http.Client{Timeout: 3 * time.Second}
 		port := env("HILP_LISTEN", ":8080")
 		if strings.HasPrefix(port, ":") {
 			port = "127.0.0.1" + port
 		}
-		resp, err := c.Get("http://" + port + "/healthz")
+		resp, err := c.Get("http://" + port + "/.well-known/hilp")
 		if err != nil {
 			return err
 		}
@@ -89,6 +91,7 @@ func run(args []string) error {
 	defer db.Close()
 	ctx := context.Background()
 	adm := &server.Admin{DB: db}
+	args, may := mayInterrupt(args)
 	arg := func(i int) string {
 		if i < len(args) {
 			return args[i]
@@ -142,10 +145,10 @@ func run(args []string) error {
 		fmt.Println("Add this to your authenticator app (it is shown once):")
 		fmt.Println(uri)
 	case sub == "agent add":
-		if arg(3) == "" {
-			return errors.New("usage: hilpd agent add <agent-address> <principal> [name]")
+		if arg(3) == "" || may == nil {
+			return errors.New("usage: hilpd agent add <agent-address> <principal> --may-interrupt=yes|no [name]\n(may its critical Asks break the person's quiet hours? They can change it in the app)")
 		}
-		tok, err := adm.AddAgent(ctx, arg(2), strings.Join(args[min(4, len(args)):], " "), arg(3))
+		tok, err := adm.AddAgent(ctx, arg(2), strings.Join(args[min(4, len(args)):], " "), arg(3), *may)
 		if err != nil {
 			return err
 		}
@@ -156,7 +159,10 @@ func run(args []string) error {
 			fmt.Println(tok)
 		}
 	case sub == "agent grant":
-		return adm.Grant(ctx, arg(3), arg(2))
+		if arg(3) == "" || may == nil {
+			return errors.New("usage: hilpd agent grant <agent-address> <principal> --may-interrupt=yes|no")
+		}
+		return adm.Grant(ctx, arg(3), arg(2), *may)
 	case sub == "agent token":
 		tok, err := adm.RotateAgentToken(ctx, arg(2))
 		if err != nil {
@@ -195,6 +201,23 @@ func run(args []string) error {
 		return usage()
 	}
 	return nil
+}
+
+// mayInterrupt takes the --may-interrupt choice out of the arguments; nil when
+// it was not made.
+func mayInterrupt(args []string) ([]string, *bool) {
+	var rest []string
+	var may *bool
+	for _, a := range args {
+		switch a {
+		case "--may-interrupt=yes", "--may-interrupt=no":
+			b := strings.HasSuffix(a, "yes")
+			may = &b
+		default:
+			rest = append(rest, a)
+		}
+	}
+	return rest, may
 }
 
 func password() (string, error) {

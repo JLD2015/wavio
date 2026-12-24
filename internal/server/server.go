@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jld2015/wavio/internal/model"
@@ -33,6 +34,9 @@ type Config struct {
 	TickEvery time.Duration
 	// Now replaces the clock in tests.
 	Now func() time.Time
+	// PushRetries is how long to wait before each new try of a push that
+	// failed; nil means the default, 3 more tries.
+	PushRetries []time.Duration
 	// HTTPClient sends pushes and fetches client metadata; nil means a safe default.
 	HTTPClient *http.Client
 	Logger     *slog.Logger
@@ -51,6 +55,8 @@ type Server struct {
 	pwSlots  chan struct{}
 	pushWG   sync.WaitGroup
 	vapid    *webpush.VAPID
+	stopped  chan struct{} // closed when Run ends: nothing is tried again
+	lastTick atomic.Int64  // when the scheduler last ran, in Unix seconds
 }
 
 // New makes a Server on an open database.
@@ -61,11 +67,15 @@ func New(db *sql.DB, cfg Config) (*Server, error) {
 	if cfg.TickEvery == 0 {
 		cfg.TickEvery = 15 * time.Second
 	}
+	if cfg.PushRetries == nil {
+		cfg.PushRetries = []time.Duration{5 * time.Second, 30 * time.Second, 2 * time.Minute}
+	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
 	cfg.PublicURL = strings.TrimRight(cfg.PublicURL, "/")
-	s := &Server{cfg: cfg, db: db, log: cfg.Logger, waiters: newNotifier(), throttle: newThrottle(), pwSlots: make(chan struct{}, passwordChecks)}
+	s := &Server{cfg: cfg, db: db, log: cfg.Logger, waiters: newNotifier(), throttle: newThrottle(), pwSlots: make(chan struct{}, passwordChecks), stopped: make(chan struct{})}
+	s.lastTick.Store(time.Now().Unix())
 	s.http = cfg.HTTPClient
 	if s.http == nil {
 		s.http = safeHTTPClient(cfg.Dev || cfg.AllowPrivateNetworks)
@@ -117,6 +127,7 @@ func (s *Server) now() time.Time { return s.cfg.Now().UTC() }
 func (s *Server) Run(ctx context.Context) {
 	t := time.NewTicker(s.cfg.TickEvery)
 	defer t.Stop()
+	defer close(s.stopped)
 	for {
 		select {
 		case <-ctx.Done():
@@ -124,6 +135,8 @@ func (s *Server) Run(ctx context.Context) {
 		case <-t.C:
 			if err := s.Tick(ctx); err != nil {
 				s.log.Error("tick", "err", err)
+			} else {
+				s.lastTick.Store(time.Now().Unix())
 			}
 		}
 	}
@@ -138,13 +151,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /.well-known/hilp", s.handleDiscovery)
 	mux.HandleFunc("GET /.well-known/oauth-authorization-server", s.handleASMetadata)
 	mux.HandleFunc("GET /app/client.json", s.handlePWAMetadata)
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		if err := s.db.PingContext(r.Context()); err != nil {
-			problem(w, 503, "unavailable", "database unavailable")
-			return
-		}
-		w.Write([]byte("ok\n"))
-	})
+	mux.HandleFunc("GET /healthz", s.handleHealth)
 
 	// Sign-in.
 	mux.HandleFunc("GET /oauth/authorize", s.handleAuthorize)
@@ -157,44 +164,75 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /setup/{token}", s.handleSetup)
 	mux.HandleFunc("POST /setup/{token}", s.handleSetupPost)
 
+	// Both APIs speak two versions, and the HILP-Version header says which. A
+	// handler that serves both reads it from its context.
+	const old, new = model.Version, model.Version2
+	type agentAPI map[string]agentHandler
+	type clientAPI map[string]clientHandler
+	both := func(h agentHandler) agentAPI { return agentAPI{old: h, new: h} }
+	a := func(route string, api agentAPI) {
+		mux.Handle(route, s.versioned(s.agentAuth(func(w http.ResponseWriter, r *http.Request, ag *agentCtx) {
+			if h := api[ag.Version]; h != nil {
+				h(w, r, ag)
+				return
+			}
+			problem(w, 404, "not_found", "HILP "+ag.Version+" has no such endpoint")
+		})))
+	}
+	cboth := func(h clientHandler) clientAPI { return clientAPI{old: h, new: h} }
+	c := func(route string, api clientAPI, verified bool) {
+		mux.Handle(route, s.versioned(s.clientAuth(func(w http.ResponseWriter, r *http.Request, c *clientCtx) {
+			if h := api[c.Version]; h != nil {
+				h(w, r, c)
+				return
+			}
+			problem(w, 404, "not_found", "HILP "+c.Version+" has no such endpoint")
+		}, verified)))
+	}
+
 	// Agent API.
-	a := func(h agentHandler) http.Handler { return s.versioned(s.agentAuth(h)) }
-	mux.Handle("GET /agent/v1/me", a(s.agentMe))
-	mux.Handle("PUT /agent/v1/asks/{id}", a(s.agentPutAsk))
-	mux.Handle("GET /agent/v1/asks/{id}", a(s.agentGetAsk))
-	mux.Handle("POST /agent/v1/asks/{id}/events", a(s.agentPostEvent))
-	mux.Handle("GET /agent/v1/changes", a(s.agentChanges))
-	mux.Handle("GET /agent/v1/policies", a(s.agentPolicies))
-	mux.Handle("GET /agent/v1/principals/{principal}/keys", a(s.agentKeys))
+	a("GET /agent/v1/me", both(s.agentMe))
+	a("PUT /agent/v1/asks/{id}", agentAPI{old: s.agentPutAsk})
+	a("POST /agent/v1/asks", agentAPI{new: s.agentCreate})
+	a("GET /agent/v1/asks", agentAPI{new: s.agentList})
+	a("GET /agent/v1/asks/{id}", agentAPI{old: s.agentGetAsk, new: s.agentGetAsk2})
+	a("POST /agent/v1/asks/{id}/events", agentAPI{old: s.agentPostEvent, new: s.agentPostEvent2})
+	a("GET /agent/v1/changes", both(s.agentChanges))
+	a("GET /agent/v1/policies", agentAPI{old: s.agentPolicies})
+	a("PUT /agent/v1/topics/{topic...}", agentAPI{new: s.agentTopic})
+	a("GET /agent/v1/principals/{principal}/keys", agentAPI{old: s.agentKeys, new: s.agentKeys2})
 
 	// Client API.
-	c := func(h clientHandler, verified bool) http.Handler { return s.versioned(s.clientAuth(h, verified)) }
-	mux.Handle("GET /client/v1/me", c(s.clientMe, false))
-	mux.Handle("PUT /client/v1/device/key", c(s.clientEnrollKey, false))
-	mux.Handle("GET /client/v1/devices", c(s.clientDevices, true))
-	mux.Handle("PATCH /client/v1/devices/{id}", c(s.clientRenameDevice, true))
-	mux.Handle("POST /client/v1/devices/{id}/verify", c(s.clientVerifyDevice, true))
-	mux.Handle("DELETE /client/v1/devices/{id}", c(s.clientRevokeDevice, false))
-	mux.Handle("GET /client/v1/push/vapid", c(s.clientVAPID, false))
-	mux.Handle("POST /client/v1/webauthn/register/options", c(s.clientPasskeyOptions, false))
-	mux.Handle("POST /client/v1/webauthn/register", c(s.clientRegisterPasskey, false))
-	mux.Handle("POST /client/v1/device/verify-self", c(s.clientSelfVerify, false))
-	mux.Handle("GET /client/v1/passkeys", c(s.clientPasskeys, true))
-	mux.Handle("DELETE /client/v1/passkeys/{id}", c(s.clientRevokePasskey, true))
-	mux.Handle("GET /client/v1/sync", c(s.clientSync, true))
-	mux.Handle("GET /client/v1/asks", c(s.clientListAsks, true))
-	mux.Handle("GET /client/v1/asks/{id}", c(s.clientGetAsk, true))
-	mux.Handle("POST /client/v1/asks/{id}/seen", c(s.clientSeen, true))
-	mux.Handle("PUT /client/v1/asks/{id}/responses/{rid}", c(s.clientRespond, true))
-	mux.Handle("GET /client/v1/settings", c(s.clientGetSettings, true))
-	mux.Handle("PUT /client/v1/settings", c(s.clientPutSettings, true))
-	mux.Handle("GET /client/v1/agents", c(s.clientAgents, true))
-	mux.Handle("PATCH /client/v1/agents/{id}", c(s.clientPatchAgent, true))
-	mux.Handle("GET /client/v1/policies", c(s.clientPolicies, true))
-	mux.Handle("DELETE /client/v1/policies/{id}", c(s.clientDeletePolicy, true))
-	mux.Handle("GET /client/v1/pushers", c(s.clientPushers, true))
-	mux.Handle("PUT /client/v1/pushers", c(s.clientPutPusher, true))
-	mux.Handle("DELETE /client/v1/pushers/{id}", c(s.clientDeletePusher, true))
+	c("GET /client/v1/me", cboth(s.clientMe), false)
+	c("PUT /client/v1/device/key", clientAPI{old: s.clientEnrollKey}, false)
+	c("GET /client/v1/devices", cboth(s.clientDevices), true)
+	c("PATCH /client/v1/devices/{id}", cboth(s.clientRenameDevice), true)
+	c("POST /client/v1/devices/{id}/verify", cboth(s.clientVerifyDevice), true)
+	c("DELETE /client/v1/devices/{id}", cboth(s.clientRevokeDevice), false)
+	c("GET /client/v1/push/vapid", cboth(s.clientVAPID), false)
+	c("POST /client/v1/webauthn/register/options", cboth(s.clientPasskeyOptions), false)
+	c("POST /client/v1/webauthn/register", cboth(s.clientRegisterPasskey), false)
+	c("POST /client/v1/device/verify-self", cboth(s.clientSelfVerify), false)
+	c("GET /client/v1/passkeys", cboth(s.clientPasskeys), true)
+	c("DELETE /client/v1/passkeys/{id}", cboth(s.clientRevokePasskey), true)
+	c("GET /client/v1/sync", cboth(s.clientSync), true)
+	c("GET /client/v1/asks", cboth(s.clientListAsks), true)
+	c("GET /client/v1/asks/{id}", cboth(s.clientGetAsk), true)
+	c("POST /client/v1/asks/{id}/seen", cboth(s.clientSeen), true)
+	c("PUT /client/v1/asks/{id}/responses/{rid}", clientAPI{old: s.clientRespond, new: s.clientRespond2}, true)
+	c("PUT /client/v1/tasks/{id}", clientAPI{new: s.clientPutTask}, true)
+	c("DELETE /client/v1/tasks/{id}", clientAPI{new: s.clientCancelTask}, true)
+	c("GET /client/v1/settings", cboth(s.clientGetSettings), true)
+	c("PUT /client/v1/settings", clientAPI{old: s.clientPutSettings, new: s.clientPutSettings2}, true)
+	c("GET /client/v1/agents", cboth(s.clientAgents), true)
+	c("PATCH /client/v1/agents/{id}", cboth(s.clientPatchAgent), true)
+	// The rules saved under 2027-01, so that they can be ended.
+	c("GET /client/v1/policies", cboth(s.clientPolicies), true)
+	c("DELETE /client/v1/policies/{id}", cboth(s.clientDeletePolicy), true)
+	c("GET /client/v1/pushers", cboth(s.clientPushers), true)
+	c("PUT /client/v1/pushers", cboth(s.clientPutPusher), true)
+	c("DELETE /client/v1/pushers/{id}", cboth(s.clientDeletePusher), true)
+	mux.HandleFunc("POST /client/v1/receipts/{token}", s.handleReceipt)
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		problem(w, 404, "not_found", "no such endpoint")
@@ -215,33 +253,70 @@ func securityHeaders(h http.Handler) http.Handler {
 func (s *Server) versioned(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		v := r.Header.Get("HILP-Version")
+		speaks := strings.Join(model.Versions, " and ")
 		if v == "" {
-			problem(w, 400, "version_required", "send the HILP-Version header; this server speaks "+model.Version)
+			problem(w, 400, "version_required", "send the HILP-Version header; this server speaks "+speaks)
 			return
 		}
-		if v != model.Version {
-			problem(w, 400, "unsupported_version", "this server speaks "+model.Version)
+		if !model.In(v, model.Versions) {
+			problem(w, 400, "unsupported_version", "this server speaks "+speaks)
 			return
 		}
-		w.Header().Set("HILP-Version", model.Version)
+		w.Header().Set("HILP-Version", v)
 		h.ServeHTTP(w, r)
 	})
+}
+
+// handleHealth is for an outside watcher: it fails when the scheduler has
+// stopped, or when a critical Ask has reached nobody for 10 minutes.
+func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	if err := s.db.PingContext(r.Context()); err != nil {
+		problem(w, 503, "unavailable", "database unavailable")
+		return
+	}
+	if time.Since(time.Unix(s.lastTick.Load(), 0)) > 2*time.Minute {
+		problem(w, 503, "unavailable", "the scheduler has not run for 2 minutes")
+		return
+	}
+	var n int
+	if err := s.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM asks WHERE urgency = 'critical' AND state = 'delivered' AND merged_into IS NULL
+		AND deferred_until IS NULL AND shown_at IS NULL AND released_at <= ?`, ts(s.now().Add(-10*time.Minute))).Scan(&n); err != nil {
+		s.internal(w, err)
+		return
+	}
+	if n > 0 {
+		problem(w, 503, "unavailable", "something critical has been waiting for 10 minutes and no device has shown it")
+		return
+	}
+	w.Write([]byte("ok\n"))
 }
 
 // problem writes RFC 9457 problem details.
 func problem(w http.ResponseWriter, status int, code, detail string) {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]any{
+	writeProblemBody(w, status, code, detail, nil)
+}
+
+func writeProblemBody(w http.ResponseWriter, status int, code, detail string, extra map[string]any) {
+	m := map[string]any{
 		"type":   "about:blank",
 		"title":  http.StatusText(status),
 		"status": status,
 		"code":   code,
 		"detail": detail,
-	})
+	}
+	for k, v := range extra {
+		m[k] = v
+	}
+	json.NewEncoder(w).Encode(m)
 }
 
-func writeProblem(w http.ResponseWriter, p *model.Problem) { problem(w, p.Status, p.Code, p.Detail) }
+func writeProblem(w http.ResponseWriter, p *model.Problem) {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(p.Status)
+	writeProblemBody(w, p.Status, p.Code, p.Detail, p.Extra)
+}
 
 func (s *Server) internal(w http.ResponseWriter, err error) {
 	s.log.Error("internal error", "err", err)

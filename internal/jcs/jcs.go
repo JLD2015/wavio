@@ -9,11 +9,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // Canonicalize parses JSON and returns its RFC 8785 canonical form.
@@ -24,7 +27,7 @@ func Canonicalize(data []byte) ([]byte, error) {
 	if err := dec.Decode(&v); err != nil {
 		return nil, err
 	}
-	if dec.More() {
+	if _, err := dec.Token(); err != io.EOF {
 		return nil, errors.New("jcs: trailing data")
 	}
 	var buf bytes.Buffer
@@ -32,6 +35,94 @@ func Canonicalize(data []byte) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// ParseStrict parses JSON that a signature covers. Unlike encoding/json it
+// refuses a member that appears twice (at any depth, however it is spelled),
+// text that is not UTF-8 or holds half a surrogate pair, and anything after
+// the value. Numbers are json.Number.
+func ParseStrict(data []byte) (any, error) {
+	if !utf8.Valid(data) {
+		return nil, errors.New("not UTF-8")
+	}
+	if loneSurrogate(data) {
+		return nil, errors.New("half a surrogate pair")
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	v, err := strictValue(dec, 0)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, errors.New("more than one value")
+	}
+	return v, nil
+}
+
+func strictValue(dec *json.Decoder, depth int) (any, error) {
+	if depth > 64 {
+		return nil, errors.New("nested too deeply")
+	}
+	t, err := dec.Token()
+	if err != nil {
+		return nil, err
+	}
+	d, ok := t.(json.Delim)
+	if !ok {
+		return t, nil
+	}
+	if d == '[' {
+		arr := []any{}
+		for dec.More() {
+			v, err := strictValue(dec, depth+1)
+			if err != nil {
+				return nil, err
+			}
+			arr = append(arr, v)
+		}
+		_, err := dec.Token()
+		return arr, err
+	}
+	m := map[string]any{}
+	for dec.More() {
+		k, err := dec.Token()
+		if err != nil {
+			return nil, err
+		}
+		key := k.(string)
+		if _, dup := m[key]; dup {
+			return nil, fmt.Errorf("member %q appears twice", key)
+		}
+		if m[key], err = strictValue(dec, depth+1); err != nil {
+			return nil, err
+		}
+	}
+	_, err = dec.Token()
+	return m, err
+}
+
+var surrogateRe = regexp.MustCompile(`\\(?:u[0-9a-fA-F]{4}|.)`)
+
+// loneSurrogate finds an escape such as \ud800 without its other half, which
+// JSON parsers read in different ways.
+func loneSurrogate(data []byte) bool {
+	high := -1 // where the low half must start
+	for _, m := range surrogateRe.FindAllIndex(data, -1) {
+		var n uint64
+		if data[m[0]+1] == 'u' && m[1]-m[0] == 6 {
+			n, _ = strconv.ParseUint(string(data[m[0]+2:m[1]]), 16, 32)
+		}
+		low := n >= 0xdc00 && n <= 0xdfff
+		if low != (high == m[0]) || (high >= 0 && high != m[0]) {
+			return true
+		}
+		high = -1
+		if n >= 0xd800 && n <= 0xdbff {
+			high = m[1]
+		}
+	}
+	return high >= 0
 }
 
 // Marshal encodes a Go value as JSON and canonicalizes it.

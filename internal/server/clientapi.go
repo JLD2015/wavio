@@ -29,6 +29,7 @@ type clientCtx struct {
 	ClientName string
 	KeyID      string
 	JWK        string
+	Version    string // of the protocol, as this request speaks it
 }
 
 type clientHandler func(w http.ResponseWriter, r *http.Request, c *clientCtx)
@@ -54,7 +55,7 @@ func (s *Server) clientAuth(h clientHandler, needVerified bool) http.Handler {
 			problem(w, 401, "unauthorized", "the access token is invalid or expired; refresh it")
 			return
 		}
-		c.KeyID, c.JWK = kid.String, jwk.String
+		c.KeyID, c.JWK, c.Version = kid.String, jwk.String, r.Header.Get("HILP-Version")
 		if needVerified && c.Status != "verified" {
 			problem(w, 403, "device_unverified", "this device's key must be enrolled and verified from another device first")
 			return
@@ -72,7 +73,7 @@ func (s *Server) clientMe(w http.ResponseWriter, r *http.Request, c *clientCtx) 
 	writeJSON(w, 200, map[string]any{
 		"principal": map[string]any{"id": c.Principal, "name": name},
 		"device":    map[string]any{"id": c.Device, "name": c.DeviceName, "status": c.Status, "key_id": nullStr(c.KeyID), "client_id": c.ClientID, "passkey": s.devicePasskey(r.Context(), s.db, c.Device)},
-		"server":    map[string]any{"url": s.cfg.PublicURL, "version": model.Version},
+		"server":    map[string]any{"url": s.cfg.PublicURL, "version": c.Version},
 	})
 }
 
@@ -91,6 +92,7 @@ type deviceView struct {
 	VerifiedBy *string          `json:"verified_by,omitempty"`
 	Revoked    *time.Time       `json:"revoked,omitempty"`
 	LastSeen   *time.Time       `json:"last_seen,omitempty"`
+	LastShown  *time.Time       `json:"last_shown,omitempty"`
 	Current    bool             `json:"current"`
 	// Passkey is the passkey registered from this device, if any: the PWA
 	// uses it to know whether to offer registration.
@@ -113,7 +115,7 @@ func (s *Server) devicePasskey(ctx context.Context, q queryer, device string) *p
 }
 
 func (s *Server) devices(ctx context.Context, q queryer, principal, current string) ([]deviceView, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, name, client_id, client_name, status, key_id, jwk, created_at, verified_at, verified_by, revoked_at, last_seen FROM devices WHERE principal = ? ORDER BY created_at`, principal)
+	rows, err := q.QueryContext(ctx, `SELECT id, name, client_id, client_name, status, key_id, jwk, created_at, verified_at, verified_by, revoked_at, last_seen, last_shown FROM devices WHERE principal = ? ORDER BY created_at`, principal)
 	if err != nil {
 		return nil, err
 	}
@@ -121,9 +123,9 @@ func (s *Server) devices(ctx context.Context, q queryer, principal, current stri
 	out := []deviceView{}
 	for rows.Next() {
 		var d deviceView
-		var kid, jwk, va, vb, ra, ls sql.NullString
+		var kid, jwk, va, vb, ra, ls, sh sql.NullString
 		var ca string
-		if err := rows.Scan(&d.ID, &d.Name, &d.ClientID, &d.ClientName, &d.Status, &kid, &jwk, &ca, &va, &vb, &ra, &ls); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name, &d.ClientID, &d.ClientName, &d.Status, &kid, &jwk, &ca, &va, &vb, &ra, &ls, &sh); err != nil {
 			return nil, err
 		}
 		d.Created = parseTS(ca)
@@ -132,7 +134,7 @@ func (s *Server) devices(ctx context.Context, q queryer, principal, current stri
 			j := json.RawMessage(jwk.String)
 			d.JWK = &j
 		}
-		d.Verified, d.Revoked, d.LastSeen = optTS(va), optTS(ra), optTS(ls)
+		d.Verified, d.Revoked, d.LastSeen, d.LastShown = optTS(va), optTS(ra), optTS(ls), optTS(sh)
 		if vb.Valid {
 			d.VerifiedBy = &vb.String
 		}
@@ -180,7 +182,7 @@ func (s *Server) clientEnrollKey(w http.ResponseWriter, r *http.Request, c *clie
 		return
 	}
 	kid := crypto.Thumbprint(req.JWK)
-	msg, _ := model.DevicePayload("hilp.device.enroll", c.Principal, c.Device, kid)
+	msg, _ := model.DevicePayload(c.Version, "hilp.device.enroll", c.Principal, c.Device, kid)
 	if !crypto.VerifyES256(pub, msg, req.Signature) {
 		problem(w, 422, "bad_signature", "signature must be ES256 over the enroll payload")
 		return
@@ -198,12 +200,14 @@ func (s *Server) clientEnrollKey(w http.ResponseWriter, r *http.Request, c *clie
 			}
 			return &model.Problem{Status: 409, Code: "key_exists", Detail: "this device already has a key; sign in again as a new device to change it"}
 		}
-		var verified int
-		t.QueryRowContext(t.ctx, `SELECT COUNT(*) FROM devices WHERE principal = ? AND status = 'verified'`, c.Principal).Scan(&verified)
+		first, err := t.firstDevice(c)
+		if err != nil {
+			return err
+		}
 		newStatus := "pending"
 		var verifiedAt any
 		var verifiedBy any
-		if verified == 0 {
+		if first {
 			// The first device of a principal is trusted on first use.
 			newStatus, verifiedAt, verifiedBy = "verified", ts(t.now), "first-device"
 		}
@@ -306,7 +310,7 @@ func (s *Server) clientVerifyDevice(w http.ResponseWriter, r *http.Request, c *c
 			return &model.Problem{Status: 409, Code: "wrong_state", Detail: "only a pending device with a key or passkey can be verified"}
 		}
 		if req.Proof != nil {
-			payload, _ := model.DevicePayload("hilp.device.verify", c.Principal, target, kid.String)
+			payload, _ := model.DevicePayload(c.Version, "hilp.device.verify", c.Principal, target, kid.String)
 			if _, p := t.verifyPasskey(c.Principal, *req.Proof, payload); p != nil {
 				return p
 			}
@@ -333,7 +337,7 @@ func verifyDeviceSig(c *clientCtx, purpose, target, targetKid, sig string) *mode
 	if err != nil {
 		return &model.Problem{Status: 500, Code: "internal", Detail: "stored key unreadable"}
 	}
-	msg, _ := model.DevicePayload(purpose, c.Principal, target, targetKid)
+	msg, _ := model.DevicePayload(c.Version, purpose, c.Principal, target, targetKid)
 	if !crypto.VerifyES256(pub, msg, sig) {
 		return &model.Problem{Status: 422, Code: "bad_signature", Detail: "signature must be ES256 by this device's key over the " + purpose + " payload"}
 	}
@@ -374,6 +378,12 @@ func (s *Server) clientRevokeDevice(w http.ResponseWriter, r *http.Request, c *c
 
 func visible(a *askRow) bool {
 	return a.MergedInto == "" && a.State != model.Submitted && a.State != model.Held
+}
+
+// sees is visible for this app: one that speaks 2027-01 can't show an Ask made
+// under 2.0.
+func (c *clientCtx) sees(a *askRow) bool {
+	return visible(a) && (!a.v2() || c.Version == model.Version2)
 }
 
 // clientSync returns what changed since the cursor: Asks (as current views),
@@ -451,16 +461,16 @@ func (s *Server) buildSync(ctx context.Context, c *clientCtx, since int64, initi
 			flags[e.Type] = true
 		}
 	}
-	asks := []*AskView{}
+	asks := []any{}
 	for _, id := range askIDs {
 		a, err := loadAsk(ctx, s.db, id)
 		if err != nil {
 			return nil, false, err
 		}
-		if !visible(a) {
+		if !c.sees(a) {
 			continue
 		}
-		v, err := s.view(ctx, s.db, a, false, true)
+		v, err := s.clientView(ctx, s.db, c, a, false)
 		if err != nil {
 			return nil, false, err
 		}
@@ -473,7 +483,7 @@ func (s *Server) buildSync(ctx context.Context, c *clientCtx, since int64, initi
 		if err != nil {
 			return nil, false, err
 		}
-		out["settings"] = st
+		out["settings"] = c.settings(st)
 		changed = true
 	}
 	if flags["devices"] {
@@ -485,7 +495,7 @@ func (s *Server) buildSync(ctx context.Context, c *clientCtx, since int64, initi
 		changed = true
 	}
 	if flags["agents"] {
-		ag, err := s.grants(ctx, c.Principal)
+		ag, err := s.agentsFor(ctx, c)
 		if err != nil {
 			return nil, false, err
 		}
@@ -512,6 +522,10 @@ func (s *Server) clientListAsks(w http.ResponseWriter, r *http.Request, c *clien
 	q := r.URL.Query()
 	where := `principal = ? AND merged_into IS NULL AND state NOT IN ('submitted','held')`
 	args := []any{c.Principal}
+	if c.Version != model.Version2 {
+		where += ` AND proto = ?`
+		args = append(args, model.Version)
+	}
 	switch q.Get("state") {
 	case "", "open":
 		where += ` AND state IN ('delivered','seen','answered','input_required')`
@@ -542,9 +556,9 @@ func (s *Server) clientListAsks(w http.ResponseWriter, r *http.Request, c *clien
 		rows = rows[:limit]
 		out["before"] = strconv.FormatInt(rows[len(rows)-1].Seq, 10)
 	}
-	views := []*AskView{}
+	views := []any{}
 	for _, a := range rows {
-		v, err := s.view(r.Context(), s.db, a, false, true)
+		v, err := s.clientView(r.Context(), s.db, c, a, false)
 		if err != nil {
 			s.internal(w, err)
 			return
@@ -560,6 +574,9 @@ func (s *Server) clientAsk(ctx context.Context, q queryer, c *clientCtx, id stri
 	if err != nil || a.Principal != c.Principal || !visible(a) {
 		return nil, &model.Problem{Status: 404, Code: "not_found", Detail: "no such Ask"}
 	}
+	if !c.sees(a) {
+		return nil, &model.Problem{Status: 404, Code: "not_found", Detail: "This needs the new version of Wavio: close the app and open it again."}
+	}
 	return a, nil
 }
 
@@ -568,7 +585,7 @@ func (s *Server) clientGetAsk(w http.ResponseWriter, r *http.Request, c *clientC
 	if !s.txError(w, err) {
 		return
 	}
-	v, err := s.view(r.Context(), s.db, a, true, true)
+	v, err := s.clientView(r.Context(), s.db, c, a, true)
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -582,8 +599,9 @@ func (s *Server) clientSeen(w http.ResponseWriter, r *http.Request, c *clientCtx
 		if err != nil {
 			return err
 		}
-		if a.State != model.Delivered {
-			return nil
+		// Opening it is what a critical Ask repeats itself for.
+		if err := t.setRepeat(a, 0, false); err != nil || a.State != model.Delivered {
+			return err
 		}
 		if _, err := t.event(a, "", "state", c.Principal, map[string]any{"device": c.Device}, model.Seen); err != nil {
 			return err
@@ -617,6 +635,12 @@ func (s *Server) clientRespond(w http.ResponseWriter, r *http.Request, c *client
 		writeProblem(w, p)
 		return
 	}
+	s.respondLegacy(w, r, c, raw)
+}
+
+// respondLegacy takes a response in the 2027-01 form: from a 2027-01 app, and
+// from a 2.0 app to an approval that was made under 2027-01.
+func (s *Server) respondLegacy(w http.ResponseWriter, r *http.Request, c *clientCtx, raw []byte) {
 	var resp model.Response
 	if p := decodeJSON(raw, &resp); p != nil {
 		writeProblem(w, p)
@@ -628,7 +652,12 @@ func (s *Server) clientRespond(w http.ResponseWriter, r *http.Request, c *client
 		return
 	}
 	resp.ID, resp.Ask = rid, r.PathValue("id")
-	var out *AskView
+	resp.Revision, resp.Note, resp.Always, resp.Until, resp.Replaces, resp.Signed = 0, "", "", nil, "", ""
+	if resp.StandingRule != nil && c.Version == model.Version2 {
+		problem(w, 422, "invalid", "an Ask made under 2027-01 takes no new rule")
+		return
+	}
+	var out any
 	status := 201
 	err := s.withTx(r.Context(), func(t *txn) error {
 		a, err := s.clientAsk(t.ctx, t, c, resp.Ask)
@@ -644,11 +673,9 @@ func (s *Server) clientRespond(w http.ResponseWriter, r *http.Request, c *client
 				return &model.Problem{Status: 422, Code: "idempotency_mismatch", Detail: "a response with this id exists with a different body"}
 			}
 			status = 200
-			out, err = s.view(t.ctx, t, a, false, true)
+			out, err = s.clientView(t.ctx, t, c, a, false)
 			return err
 		}
-		var ask model.Ask
-		json.Unmarshal([]byte(a.Body), &ask)
 		if !a.Expires.After(t.now) {
 			return &model.Problem{Status: 409, Code: "expired", Detail: "the Ask has expired"}
 		}
@@ -659,11 +686,11 @@ func (s *Server) clientRespond(w http.ResponseWriter, r *http.Request, c *client
 			}
 			return &model.Problem{Status: 409, Code: code, Detail: "the Ask is " + a.State}
 		}
-		spec := ask.Answer
 		v, err := s.view(t.ctx, t, a, false, true)
 		if err != nil {
 			return err
 		}
+		spec := v.Answer
 		if a.State == model.InputRequired {
 			if v.FollowUp == nil || resp.FollowUp != v.FollowUp.ID {
 				return &model.Problem{Status: 422, Code: "invalid", Detail: "answer the current follow-up: set follow_up to its id"}
@@ -672,90 +699,91 @@ func (s *Server) clientRespond(w http.ResponseWriter, r *http.Request, c *client
 		} else if resp.FollowUp != "" {
 			return &model.Problem{Status: 422, Code: "invalid", Detail: "there is no follow-up to answer"}
 		}
-		if p := model.ValidateResponse(&resp, spec, t.now); p != nil {
-			return p
-		}
-		resp.Assurance = "A1"
-		if resp.Proof != nil && resp.Proof.Type == "webauthn" {
-			msg, err := model.SigningPayload(c.Principal, &ask, &resp)
-			if err != nil {
-				return err
-			}
-			as := webauthn.Assertion{CredentialID: resp.Proof.CredentialID, ClientDataJSON: resp.Proof.ClientDataJSON,
-				AuthenticatorData: resp.Proof.AuthenticatorData, Signature: resp.Proof.Signature}
-			pk, p := t.verifyPasskey(c.Principal, as, msg)
-			if p != nil {
-				return p
-			}
-			resp.Proof.KeyID = pk.KeyID
-			resp.Assurance = "A2"
-		} else if resp.Proof != nil {
-			if resp.Proof.KeyID != c.KeyID {
-				return &model.Problem{Status: 422, Code: "bad_signature", Detail: "proof.key_id is not this device's key"}
-			}
-			var j crypto.JWK
-			json.Unmarshal([]byte(c.JWK), &j)
-			pub, err := crypto.ParseJWK(j)
-			if err != nil {
-				return err
-			}
-			msg, err := model.SigningPayload(c.Principal, &ask, &resp)
-			if err != nil {
-				return err
-			}
-			if !crypto.VerifyES256(pub, msg, resp.Proof.Signature) {
-				return &model.Problem{Status: 422, Code: "bad_signature", Detail: "the signature does not match the response payload"}
-			}
-			resp.Assurance = "A2"
-		}
-		if a.Assurance == "A2" && resp.Outcome == "answered" && resp.Assurance != "A2" {
-			return &model.Problem{Status: 422, Code: "assurance_required", Detail: "this approval needs a passkey or device-key signature (A2)"}
-		}
-		resp.By, resp.Via, resp.Device, resp.Received = c.Principal, c.ClientID, c.Device, t.now
-		if _, err := t.event(a, rid, "response", c.Principal, resp, model.Answered); err != nil {
-			if strings.Contains(err.Error(), "UNIQUE") {
-				return &model.Problem{Status: 409, Code: "conflict", Detail: "this response id is taken"}
-			}
+		if err := t.recordLegacy(c, a, &v.Ask, spec, &resp, ""); err != nil {
 			return err
 		}
-		if err := t.setReminder(a, nil, a.Reminders); err != nil {
-			return err
-		}
-		if resp.StandingRule != nil {
-			topic := resp.StandingRule.Topic
-			if topic == "" {
-				topic = a.Topic
-			}
-			if _, err := t.ExecContext(t.ctx, `INSERT INTO policies (id, principal, agent, topic, text, response, created_at) VALUES (?,?,?,?,?,?,?)`,
-				ids.Short("pol_"), c.Principal, a.Agent, topic, resp.StandingRule.Text, rid, ts(t.now)); err != nil {
-				return err
-			}
-		}
-		// Every agent whose Ask was merged into this one gets the answer.
-		secs, err := t.secondaries(a)
+		out, err = s.clientView(t.ctx, t, c, a, false)
+		return err
+	})
+	if s.txError(w, err) {
+		writeJSON(w, status, out)
+	}
+}
+
+// recordLegacy checks a response to a 2027-01 Ask and records it, for every
+// agent whose Ask was merged into this one too.
+func (t *txn) recordLegacy(c *clientCtx, a *askRow, ask *model.Ask, spec *model.AnswerSpec, resp *model.Response, hash string) error {
+	if p := model.ValidateResponse(resp, spec, t.now, a.Expires); p != nil {
+		return p
+	}
+	resp.Assurance = "A1"
+	if resp.Proof != nil && resp.Proof.Type == "webauthn" {
+		msg, err := model.SigningPayload(c.Principal, ask, resp)
 		if err != nil {
 			return err
 		}
-		for _, sec := range secs {
-			if model.Terminal(sec.State) || sec.State == model.Answered {
-				continue
-			}
-			if _, err := t.event(sec, "", "response", c.Principal, resp, model.Answered); err != nil {
-				return err
-			}
-			if resp.StandingRule != nil {
-				t.ExecContext(t.ctx, `INSERT INTO policies (id, principal, agent, topic, text, response, created_at) VALUES (?,?,?,?,?,?,?)`,
-					ids.Short("pol_"), c.Principal, sec.Agent, sec.Topic, resp.StandingRule.Text, rid, ts(t.now))
-			}
+		pk, p := t.verifyPasskey(c.Principal, assertion(resp.Proof), msg)
+		if p != nil {
+			return p
 		}
-		t.syncPush(c.Principal)
-		out, err = s.view(t.ctx, t, a, false, true)
-		return err
-	})
-	if !s.txError(w, err) {
-		return
+		resp.Proof.KeyID = pk.KeyID
+		resp.Assurance = "A2"
+	} else if resp.Proof != nil {
+		if resp.Proof.KeyID != c.KeyID {
+			return &model.Problem{Status: 422, Code: "bad_signature", Detail: "proof.key_id is not this device's key"}
+		}
+		var j crypto.JWK
+		json.Unmarshal([]byte(c.JWK), &j)
+		pub, err := crypto.ParseJWK(j)
+		if err != nil {
+			return err
+		}
+		msg, err := model.SigningPayload(c.Principal, ask, resp)
+		if err != nil {
+			return err
+		}
+		if !crypto.VerifyES256(pub, msg, resp.Proof.Signature) {
+			return &model.Problem{Status: 422, Code: "bad_signature", Detail: "the signature does not match the response payload"}
+		}
+		resp.Assurance = "A2"
 	}
-	writeJSON(w, status, out)
+	if a.Assurance == "A2" && resp.Outcome == "answered" && resp.Assurance != "A2" {
+		return &model.Problem{Status: 422, Code: "assurance_required", Detail: "this approval needs a passkey or device-key signature (A2)"}
+	}
+	if err := t.record(c, a, resp, hash); err != nil {
+		return err
+	}
+	rule := func(agent, topic string) error {
+		if resp.StandingRule == nil {
+			return nil
+		}
+		_, err := t.ExecContext(t.ctx, `INSERT INTO policies (id, principal, agent, topic, text, response, created_at) VALUES (?,?,?,?,?,?,?)`,
+			ids.Short("pol_"), c.Principal, agent, topic, resp.StandingRule.Text, resp.ID, ts(t.now))
+		return err
+	}
+	topic := a.Topic
+	if resp.StandingRule != nil && resp.StandingRule.Topic != "" {
+		topic = resp.StandingRule.Topic
+	}
+	if err := rule(a.Agent, topic); err != nil {
+		return err
+	}
+	secs, err := t.secondaries(a)
+	if err != nil {
+		return err
+	}
+	for _, sec := range secs {
+		if model.Terminal(sec.State) || sec.State == model.Answered {
+			continue
+		}
+		if _, err := t.event(sec, "", "response", c.Principal, resp, a.State); err != nil {
+			return err
+		}
+		if err := rule(sec.Agent, sec.Topic); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ---- Settings, agents, policies ----
@@ -774,7 +802,21 @@ func (s *Server) clientGetSettings(w http.ResponseWriter, r *http.Request, c *cl
 		s.internal(w, err)
 		return
 	}
-	writeJSON(w, 200, st)
+	writeJSON(w, 200, c.settings(st))
+}
+
+func (c *clientCtx) settings(st Settings) any {
+	if c.Version == model.Version2 {
+		return st.as2()
+	}
+	return st
+}
+
+func (s *Server) agentsFor(ctx context.Context, c *clientCtx) (any, error) {
+	if c.Version == model.Version2 {
+		return s.agents2(ctx, c.Principal)
+	}
+	return s.grants(ctx, c.Principal)
 }
 
 func (s *Server) clientPutSettings(w http.ResponseWriter, r *http.Request, c *clientCtx) {
@@ -802,6 +844,15 @@ func (s *Server) clientPutSettings(w http.ResponseWriter, r *http.Request, c *cl
 	}
 	b, _ := json.Marshal(st)
 	err := s.withTx(r.Context(), func(t *txn) error {
+		// "Critical breaks quiet hours" is now a switch on each agent. The old
+		// setting turns them all.
+		if was, err := t.settings(c.Principal); err != nil {
+			return err
+		} else if on := st.BreaksThrough("critical"); on != was.BreaksThrough("critical") {
+			if _, err := t.ExecContext(t.ctx, `UPDATE grants SET may_interrupt = ? WHERE principal = ?`, on, c.Principal); err != nil {
+				return err
+			}
+		}
 		if _, err := t.ExecContext(t.ctx, `UPDATE principals SET settings = ? WHERE id = ?`, string(b), c.Principal); err != nil {
 			return err
 		}
@@ -835,7 +886,7 @@ func (s *Server) grants(ctx context.Context, principal string) ([]grantView, err
 }
 
 func (s *Server) clientAgents(w http.ResponseWriter, r *http.Request, c *clientCtx) {
-	g, err := s.grants(r.Context(), c.Principal)
+	g, err := s.agentsFor(r.Context(), c)
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -864,21 +915,32 @@ func (s *Server) clientPatchAgent(w http.ResponseWriter, r *http.Request, c *cli
 		}
 		for k, v := range req {
 			switch k {
-			case "allowed":
-				var b bool
-				if json.Unmarshal(v, &b) != nil {
-					return &model.Problem{Status: 422, Code: "invalid", Detail: "allowed is a boolean"}
+			case "allowed", "may_interrupt":
+				var b *bool
+				if json.Unmarshal(v, &b) != nil || b == nil {
+					return &model.Problem{Status: 422, Code: "invalid", Detail: k + " is a boolean"}
 				}
-				t.ExecContext(t.ctx, `UPDATE grants SET allowed = ? WHERE principal = ? AND agent = ?`, b, c.Principal, id)
+				if _, err := t.ExecContext(t.ctx, `UPDATE grants SET `+k+` = ? WHERE principal = ? AND agent = ?`, *b, c.Principal, id); err != nil {
+					return err
+				}
 			case "daily_limit":
 				// Ignored: there is no daily limit any more (old apps may still send it).
 			default:
-				return &model.Problem{Status: 422, Code: "invalid", Detail: "only allowed can change"}
+				return &model.Problem{Status: 422, Code: "invalid", Detail: "only allowed and may_interrupt can change"}
 			}
 		}
 		return t.principalEvent(c.Principal, "agents", c.Device, map[string]any{"changed": id})
 	})
 	if !s.txError(w, err) {
+		return
+	}
+	if c.Version == model.Version2 {
+		g, _ := s.agents2(r.Context(), c.Principal)
+		for _, x := range g {
+			if x.ID == id {
+				writeJSON(w, 200, x)
+			}
+		}
 		return
 	}
 	g, _ := s.grants(r.Context(), c.Principal)
@@ -968,6 +1030,10 @@ func (s *Server) clientPutPusher(w http.ResponseWriter, r *http.Request, c *clie
 	}
 	if p := decodeJSON(raw, &req); p != nil {
 		writeProblem(w, p)
+		return
+	}
+	if c.Version == model.Version2 && req.Kind != "webpush" {
+		problem(w, 422, "invalid", "kind is webpush")
 		return
 	}
 	switch req.Kind {
