@@ -46,7 +46,7 @@ func TestAddPasskeyFromVerifiedDeviceNeedsProof(t *testing.T) {
 
 	// A proof by the new passkey itself (not an existing one): refused.
 	kid := crypto.Thumbprint(crypto.PublicJWK(attacker.Key))
-	pl, _ := model.DevicePayload("hilp.passkey.add", principal, phone.device, kid)
+	pl, _ := model.DevicePayload(model.Version, "hilp.passkey.add", principal, phone.device, kid)
 	if c := e.do("POST", "/client/v1/webauthn/register", phone.token, map[string]any{"credential": attacker.Create(options()), "proof": attacker.Get(webauthn.Challenge(pl))}, &prob); c == 200 {
 		t.Fatal("the new passkey vouched for itself")
 	}
@@ -59,7 +59,7 @@ func TestAddPasskeyFromVerifiedDeviceNeedsProof(t *testing.T) {
 
 	// A proof by the owner's passkey over this key: active.
 	kid2 := crypto.Thumbprint(crypto.PublicJWK(second.Key))
-	pl2, _ := model.DevicePayload("hilp.passkey.add", principal, phone.device, kid2)
+	pl2, _ := model.DevicePayload(model.Version, "hilp.passkey.add", principal, phone.device, kid2)
 	var d deviceView
 	if c := e.do("POST", "/client/v1/webauthn/register", phone.token, map[string]any{"credential": second.Create(options()), "proof": owner.Get(webauthn.Challenge(pl2))}, &d); c != 200 {
 		t.Fatalf("a proven add was refused: %d %+v", c, d)

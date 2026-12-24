@@ -8,6 +8,9 @@ const emit = (type, detail) => events.dispatchEvent(new CustomEvent(type, { deta
 
 const OPEN = new Set(['delivered', 'seen', 'input_required']);
 export const isOpen = (a) => OPEN.has(a.state);
+// Put off until later: still open, but not waiting for the person now.
+export const isLater = (a) => isOpen(a) && !!a.deferred_until && new Date(a.deferred_until) > new Date();
+export const waits = (a) => isOpen(a) && !isLater(a);
 
 let loop = null;
 let kick = null;
@@ -49,7 +52,7 @@ async function afterSync(data) {
       const id = n.data && n.data.ask;
       if (!id) continue;
       const a = await asks.get(id);
-      if (a && !isOpen(a)) n.close();
+      if (a && !waits(a)) n.close();
     }
   } catch { /* notifications unavailable */ }
 }
@@ -95,35 +98,53 @@ export function restart() {
 // ---- Answers ----
 
 // The response id, `at` and any proof are fixed when the person taps, so a
-// retry sends the same bytes and the server records the answer once.
-export async function enqueue(ask, body) {
-  const entry = { rid: body.rid, ask: ask.id, title: ask.title, body: body.json, created: Date.now(), state: 'sending' };
+// retry sends the same bytes and the server records the answer once. draft is
+// what the person chose and typed, for when the Ask changed under them. Returns
+// 'sent', 'waiting' (the server is out of reach), 'changed' or 'failed'.
+export async function enqueue(ask, body, draft) {
+  for (const e of await outbox.all()) if (e.ask === ask.id && e.state === 'changed') await outbox.del(e.rid);
+  return add({ rid: body.rid, ask: ask.id, title: ask.title, path: `/asks/${encodeURIComponent(ask.id)}/responses/${body.rid}`, body: body.json, draft });
+}
+
+export const enqueueTask = (id, body) => add({ rid: id, ask: id, title: body.title, path: '/tasks/' + id, body: JSON.stringify(body) });
+
+async function add(entry) {
+  Object.assign(entry, { created: Date.now(), state: 'sending' });
   await outbox.put(entry);
   emit('outbox');
-  await flushOne(entry);
+  return flushOne(entry);
 }
 
 async function flushOne(e) {
+  let result = 'sent';
   try {
-    const r = await call('PUT', `/asks/${encodeURIComponent(e.ask)}/responses/${e.rid}`, e.body);
-    if (r.data && r.data.id) await asks.putMany([r.data]);
+    // One without a path was made by a version of the app that spoke 2027-01.
+    const r = e.path ? await call('PUT', e.path, e.body) : await call('PUT', `/asks/${encodeURIComponent(e.ask)}/responses/${e.rid}`, e.body, { old: true });
+    if (r.data && r.data.id) if (e.path) await asks.putMany([r.data]); else await syncOnce(0);
     await outbox.del(e.rid);
     emit('change');
   } catch (err) {
     if (err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429) {
       // The server will never take this answer (answered on another device,
       // expired, a bad signature): keep it visible as failed, not retried.
-      await outbox.put({ ...e, state: 'failed', error: messageFor(err) });
+      if (err.data && err.data.ask) await asks.putMany([err.data.ask]);
+      result = err.code === 'changed' ? 'changed' : 'failed';
+      await outbox.put({ ...e, state: result, error: messageFor(err) });
       if (err.status === 409) syncOnce(0).catch(() => {});
     } else {
-      await outbox.put({ ...e, state: 'waiting', error: err.message });
+      result = 'waiting';
+      await outbox.put({ ...e, state: result, error: err.message });
     }
   }
   emit('outbox');
+  return result;
 }
 
+// Refused for good: only the person can do something about it.
+export const settled = (e) => e.state === 'failed' || e.state === 'changed';
+
 export async function flushOutbox() {
-  for (const e of await outbox.all()) if (e.state !== 'failed') await flushOne(e);
+  for (const e of await outbox.all()) if (!settled(e)) await flushOne(e);
 }
 
 export async function dismissFailed(rid) {
@@ -134,6 +155,10 @@ export async function dismissFailed(rid) {
 export function messageFor(err) {
   switch (err.code) {
     case 'already_answered': return 'Already answered on another device.';
+    case 'changed': return 'It changed after you answered. Read it again.';
+    case 'used': return 'The agent had already used your last answer.';
+    case 'closed': return 'It was closed before your answer arrived.';
+    case 'signature_required': return 'This needs your passkey.';
     case 'expired': return 'It expired before your answer arrived.';
     case 'not_answerable': return 'It can no longer be answered.';
     case 'assurance_required': return 'This needs your passkey.';

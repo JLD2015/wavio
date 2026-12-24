@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/jld2015/wavio/internal/ids"
+	"github.com/jld2015/wavio/internal/model"
 	"github.com/jld2015/wavio/internal/webpush"
 )
 
@@ -17,7 +19,7 @@ import (
 // content of an Ask: apps fetch that from the server over TLS.
 type pushJob struct {
 	principal string
-	event     string // "ask", "reminder", "closed" or "sync"
+	event     string // "ask", "reminder", "closed", "unused", "rule_not_kept" or "sync"
 	ask       string
 	urgency   string
 }
@@ -50,9 +52,7 @@ func (s *Server) push(j pushJob) {
 	s.pushWG.Add(1)
 	go func() {
 		defer s.pushWG.Done()
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		if err := s.sendPush(ctx, j); err != nil {
+		if err := s.sendPush(context.Background(), j); err != nil {
 			s.log.Warn("push", "principal", j.principal, "err", err)
 		}
 	}()
@@ -60,7 +60,7 @@ func (s *Server) push(j pushJob) {
 
 func (s *Server) openCount(ctx context.Context, principal string) int {
 	var n int
-	s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM asks WHERE principal = ? AND merged_into IS NULL AND state IN ('delivered','seen','input_required')`, principal).Scan(&n)
+	s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM asks WHERE principal = ? AND merged_into IS NULL AND deferred_until IS NULL AND state IN ('delivered','seen','input_required')`, principal).Scan(&n)
 	return n
 }
 
@@ -80,6 +80,9 @@ func (s *Server) sendPush(ctx context.Context, j pushJob) error {
 	}
 	rows.Close()
 	if len(ps) == 0 {
+		if j.event == "ask" || j.event == "reminder" {
+			s.log.Warn("nobody to push to: no device takes notifications", "principal", j.principal, "ask", j.ask, "urgency", j.urgency)
+		}
 		return nil
 	}
 	count := s.openCount(ctx, j.principal)
@@ -91,9 +94,15 @@ func (s *Server) sendPush(ctx context.Context, j pushJob) error {
 		case "unifiedpush":
 			s.sendUnifiedPush(ctx, p, j, count)
 		case "webpush":
-			s.sendWebPush(ctx, p, j, count)
+			s.pushWG.Add(1)
+			go func() {
+				defer s.pushWG.Done()
+				s.sendWebPush(ctx, p, j, count)
+			}()
 		}
 	}
+	gctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	for url, group := range byGateway {
 		var n GatewayNotification
 		n.Notification.Event, n.Notification.Ask, n.Notification.Urgency = j.event, j.ask, j.urgency
@@ -103,7 +112,7 @@ func (s *Server) sendPush(ctx context.Context, j pushJob) error {
 			n.Notification.Devices = append(n.Notification.Devices, GatewayDevice{AppID: p.AppID, Pushkey: p.Pushkey, Data: p.Data})
 		}
 		body, _ := json.Marshal(n)
-		req, _ := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
+		req, _ := http.NewRequestWithContext(gctx, "POST", url, bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := s.http.Do(req)
 		if err != nil {
@@ -127,7 +136,8 @@ func (s *Server) sendPush(ctx context.Context, j pushJob) error {
 }
 
 // sendWebPush wakes the PWA through the browser's push service, encrypted
-// to the browser (RFC 8291) and signed with the server's VAPID key. Silent
+// to the browser (RFC 8291) and signed with the server's VAPID key. One that
+// fails is tried again, unless the Ask stopped waiting meanwhile. Silent
 // "sync" pushes are not sent: Safari requires a notification for every push.
 func (s *Server) sendWebPush(ctx context.Context, p pusher, j pushJob, count int) {
 	if j.event == "sync" {
@@ -135,7 +145,20 @@ func (s *Server) sendWebPush(ctx context.Context, p pusher, j pushJob, count int
 	}
 	var keys struct{ P256dh, Auth string }
 	json.Unmarshal(p.Data, &keys)
-	msg := map[string]any{"event": j.event, "ask": j.ask, "urgency": j.urgency, "counts": map[string]int{"open": count}, "server": s.cfg.PublicURL}
+	a, err := loadAsk(ctx, s.db, j.ask)
+	if err != nil {
+		s.log.Warn("webpush", "pusher", p.ID, "ask", j.ask, "err", err)
+		return
+	}
+	msg := map[string]any{"event": j.event, "ask": j.ask, "revision": a.Revision, "urgency": j.urgency, "counts": map[string]int{"open": count}, "server": s.cfg.PublicURL}
+	if j.event == "closed" {
+		msg["closed_as"] = a.State
+	}
+	if tok, err := s.receipt(ctx, p.Device, j); err != nil {
+		s.log.Warn("push receipt", "err", err)
+	} else {
+		msg["receipt"] = s.cfg.PublicURL + "/client/v1/receipts/" + tok
+	}
 	// A "closed" push carries the preview too: the app replaces the Ask's
 	// notification with one saying it is no longer needed (sw.js, closeAsk).
 	if p := s.preview(ctx, j); p != nil {
@@ -146,20 +169,47 @@ func (s *Server) sendWebPush(ctx context.Context, p pusher, j pushJob, count int
 	}
 	body, _ := json.Marshal(msg)
 	urgency := map[string]string{"low": "low", "normal": "normal", "critical": "high"}[j.urgency]
-	err := webpush.Send(ctx, s.http, s.vapid, s.cfg.PublicURL, webpush.Subscription{Endpoint: p.URL, P256dh: keys.P256dh, Auth: keys.Auth}, body, urgency, 24*time.Hour)
 	host := ""
 	if u, perr := url.Parse(p.URL); perr == nil {
 		host = u.Host // the push service, never the subscription's secret path
 	}
-	switch {
-	case errors.Is(err, webpush.ErrGone):
-		s.db.ExecContext(ctx, `DELETE FROM pushers WHERE id = ?`, p.ID)
-		s.log.Info("webpush gone, subscription removed", "service", host, "pusher", p.ID)
-	case err != nil:
-		s.log.Warn("webpush", "service", host, "pusher", p.ID, "ask", j.ask, "err", err)
-	default:
-		s.log.Info("webpush sent", "service", host, "pusher", p.ID, "ask", j.ask, "event", j.event, "urgency", urgency)
+	for try := 0; ; try++ {
+		once, cancel := context.WithTimeout(ctx, 30*time.Second)
+		err := webpush.Send(once, s.http, s.vapid, s.cfg.PublicURL, webpush.Subscription{Endpoint: p.URL, P256dh: keys.P256dh, Auth: keys.Auth}, body, urgency, 24*time.Hour)
+		cancel()
+		switch {
+		case err == nil:
+			s.log.Info("webpush sent", "service", host, "pusher", p.ID, "ask", j.ask, "event", j.event, "urgency", urgency)
+			return
+		case errors.Is(err, webpush.ErrGone):
+			s.db.ExecContext(ctx, `DELETE FROM pushers WHERE id = ?`, p.ID)
+			s.log.Info("webpush gone, subscription removed", "service", host, "pusher", p.ID)
+			return
+		}
+		s.log.Warn("webpush", "service", host, "pusher", p.ID, "ask", j.ask, "try", try+1, "err", err)
+		if try >= len(s.cfg.PushRetries) {
+			return
+		}
+		select {
+		case <-s.stopped:
+			return
+		case <-time.After(s.cfg.PushRetries[try]):
+		}
+		if j.event == "ask" || j.event == "reminder" {
+			if a, err := loadAsk(ctx, s.db, j.ask); err != nil || !model.Answerable(a.State) || a.DeferredUntil != nil {
+				return
+			}
+		}
 	}
+}
+
+// receipt makes the single-use address a device posts to once it has shown a
+// notification. Only one that says the Ask waits marks it as shown.
+func (s *Server) receipt(ctx context.Context, device string, j pushJob) (string, error) {
+	tok := ids.Token("")
+	_, err := s.db.ExecContext(ctx, `INSERT INTO receipts (hash, device, ask, marks_ask, created_at) VALUES (?,?,?,?,?)`,
+		ids.Hash(tok), device, j.ask, j.event == "ask" || j.event == "reminder", ts(s.now()))
+	return tok, err
 }
 
 // preview is what a notification may show about an Ask, when the person
@@ -194,7 +244,7 @@ func (s *Server) preview(ctx context.Context, j pushJob) *preview {
 		return p
 	}
 	p.Title = v.Title
-	if v.FollowUp != nil && a.State == "input_required" {
+	if v.FollowUp != nil && v.FollowUp.Title != "" && a.State == model.InputRequired {
 		p.Title = v.FollowUp.Title
 	}
 	return p
@@ -205,12 +255,16 @@ func (s *Server) preview(ctx context.Context, j pushJob) *preview {
 // unlock), whose title names amounts and accounts. Its notification still
 // names the agent and says what kind of answer is wanted.
 func privateAsk(v *AskView) bool {
-	for _, f := range v.Facts {
+	facts := v.Facts
+	if v.FollowUp != nil {
+		facts = append(append([]model.Fact{}, facts...), v.FollowUp.Facts...)
+	}
+	for _, f := range facts {
 		if f.Sensitive {
 			return true
 		}
 	}
-	return v.Action != nil || v.Assurance == "A2"
+	return v.Kind == "approval" || v.Action != nil || v.Assurance == "A2"
 }
 
 // sendUnifiedPush posts the wake-up straight to a UnifiedPush or Web Push

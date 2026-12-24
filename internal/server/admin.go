@@ -75,8 +75,9 @@ func (a *Admin) DisableTOTP(ctx context.Context, addr string) error {
 }
 
 // AddAgent creates an agent allowed to ask the principal and returns its
-// token, which is shown once and stored only as a hash.
-func (a *Admin) AddAgent(ctx context.Context, id, name, principal string) (string, error) {
+// token, which is shown once and stored only as a hash. mayInterrupt says
+// whether its critical Asks break the principal's quiet hours.
+func (a *Admin) AddAgent(ctx context.Context, id, name, principal string, mayInterrupt bool) (string, error) {
 	id = strings.ToLower(id)
 	if !model.ValidAddress(id) {
 		return "", fmt.Errorf("%q is not an agent address like otto.accounting@example.com", id)
@@ -100,20 +101,21 @@ func (a *Admin) AddAgent(ctx context.Context, id, name, principal string) (strin
 		tok = "" // the agent existed; keep its token
 	}
 	if principal != "" {
-		if err := a.grant(ctx, tx, strings.ToLower(principal), id); err != nil {
+		if err := a.grant(ctx, tx, strings.ToLower(principal), id, mayInterrupt); err != nil {
 			return "", err
 		}
 	}
 	return tok, tx.Commit()
 }
 
-func (a *Admin) grant(ctx context.Context, tx *sql.Tx, principal, agent string) error {
+func (a *Admin) grant(ctx context.Context, tx *sql.Tx, principal, agent string, mayInterrupt bool) error {
 	var n int
 	tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM principals WHERE id = ?`, principal).Scan(&n)
 	if n == 0 {
 		return fmt.Errorf("no principal %s", principal)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO grants (principal, agent, created_at) VALUES (?,?,?) ON CONFLICT DO UPDATE SET allowed = 1`, principal, agent, ts(a.now())); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO grants (principal, agent, may_interrupt, created_at) VALUES (?,?,?,?)
+		ON CONFLICT DO UPDATE SET allowed = 1, may_interrupt = excluded.may_interrupt`, principal, agent, mayInterrupt, ts(a.now())); err != nil {
 		return err
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO events (id, principal, type, actor, body, body_hash, at) VALUES (?,?,?,?,?,?,?)`,
@@ -121,13 +123,13 @@ func (a *Admin) grant(ctx context.Context, tx *sql.Tx, principal, agent string) 
 	return err
 }
 
-func (a *Admin) Grant(ctx context.Context, principal, agent string) error {
+func (a *Admin) Grant(ctx context.Context, principal, agent string, mayInterrupt bool) error {
 	tx, err := a.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if err := a.grant(ctx, tx, strings.ToLower(principal), strings.ToLower(agent)); err != nil {
+	if err := a.grant(ctx, tx, strings.ToLower(principal), strings.ToLower(agent), mayInterrupt); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -160,7 +162,10 @@ func (a *Admin) DisableAgent(ctx context.Context, id string) (int, error) {
 			if model.Terminal(ask.State) {
 				continue
 			}
-			if _, err := t.event(ask, "", "withdrawn", "admin", Withdrawal{Reason: "the agent was disabled"}, model.Withdrawn); err != nil {
+			if _, err := t.event(ask, "", ask.name("withdraw"), "admin", Withdrawal{Reason: "the agent was disabled"}, model.Withdrawn); err != nil {
+				return err
+			}
+			if err := t.quieten(ask); err != nil {
 				return err
 			}
 			if ask.MergedInto == "" {

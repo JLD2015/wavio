@@ -197,7 +197,7 @@ evidence is new (say what). Make the month's list, most valuable first, and mark
 change in plain words with its category (for example "Cut the digest setting? Nobody has used
 it in 90 days"), the evidence as `facts` with their sources, and in `detail` what exactly
 would be built or removed, what the agents or the installed app would notice, and what it
-saves or costs. `dedupe` `server/wavio-app/<YYYY-MM>/<short-name>`, `expires` 28 days.
+saves or costs. `key` `server/wavio-app/<YYYY-MM>/<short-name>`, `expires` 28 days.
 
 ### 4. Build (live runs, any Sunday)
 

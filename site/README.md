@@ -18,8 +18,8 @@ python3 -m http.server -d site/dist 8000  # look at it on http://localhost:8000
 | `waitlist/` | The service behind the waitlist's form |
 | `screenshots/` | How it looks on desktop and on a phone, light and dark |
 
-The pages published under `/spec/` are listed in `VERSIONS` in `build.mjs`: the HILP 2.0 draft
-(`docs/spec/2.0/`) at `/spec/`, and 2027-01, which Wavio runs, at `/spec/2027-01/`.
+The pages published under `/spec/` are listed in `VERSIONS` in `build.mjs`: HILP 2.0
+(`docs/spec/2.0/`), which Wavio runs, at `/spec/`, and 2027-01, the version before it, at `/spec/2027-01/`.
 
 ## The waitlist
 

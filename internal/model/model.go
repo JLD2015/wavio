@@ -14,7 +14,9 @@ import (
 	"github.com/jld2015/wavio/internal/jcs"
 )
 
-// Version is the protocol version this server speaks.
+// Version is the older of the two protocol versions this server speaks.
+// Asks made under it are finished under it (docs/spec/2.0/changes.md, Moving
+// over); Version2 is in v2.go.
 const Version = "2027-01"
 
 // Kinds, answer types, states, outcomes and urgencies of version 2027-01.
@@ -66,9 +68,11 @@ type Fact struct {
 }
 
 type Recommendation struct {
-	Option string          `json:"option,omitempty"`
-	Value  json.RawMessage `json:"value,omitempty"`
-	Reason string          `json:"reason"`
+	// Outcome is what a 2.0 approval recommends: approved or declined.
+	Outcome string          `json:"outcome,omitempty"`
+	Option  string          `json:"option,omitempty"`
+	Value   json.RawMessage `json:"value,omitempty"`
+	Reason  string          `json:"reason"`
 }
 
 type Option struct {
@@ -94,31 +98,34 @@ type AnswerSpec struct {
 type Action struct {
 	Type   string          `json:"type"`
 	Params json.RawMessage `json:"params"`
-	Digest string          `json:"digest"`
+	Digest string          `json:"digest,omitempty"`
 }
 
 // Ask is what an agent submits.
 type Ask struct {
-	HILP           string                     `json:"hilp"`
-	ID             string                     `json:"id"`
-	Agent          string                     `json:"agent"`
-	Principal      string                     `json:"principal"`
-	Topic          string                     `json:"topic,omitempty"`
-	Kind           string                     `json:"kind"`
-	Mode           string                     `json:"mode"`
-	Title          string                     `json:"title"`
-	Detail         string                     `json:"detail,omitempty"`
-	Facts          []Fact                     `json:"facts,omitempty"`
-	Recommendation *Recommendation            `json:"recommendation,omitempty"`
-	Answer         *AnswerSpec                `json:"answer,omitempty"`
-	Action         *Action                    `json:"action,omitempty"`
-	Assurance      string                     `json:"assurance,omitempty"`
-	Urgency        string                     `json:"urgency,omitempty"`
-	NotBefore      *time.Time                 `json:"not_before,omitempty"`
-	Expires        time.Time                  `json:"expires"`
-	Dedupe         string                     `json:"dedupe,omitempty"`
-	Ext            map[string]json.RawMessage `json:"ext,omitempty"`
-	Critical       []string                   `json:"critical,omitempty"`
+	HILP           string          `json:"hilp"`
+	ID             string          `json:"id"`
+	Agent          string          `json:"agent"`
+	Principal      string          `json:"principal"`
+	Topic          string          `json:"topic,omitempty"`
+	Kind           string          `json:"kind"`
+	Mode           string          `json:"mode"`
+	Title          string          `json:"title"`
+	Detail         string          `json:"detail,omitempty"`
+	Facts          []Fact          `json:"facts,omitempty"`
+	Recommendation *Recommendation `json:"recommendation,omitempty"`
+	Answer         *AnswerSpec     `json:"answer,omitempty"`
+	Action         *Action         `json:"action,omitempty"`
+	Assurance      string          `json:"assurance,omitempty"`
+	Urgency        string          `json:"urgency,omitempty"`
+	NotBefore      *time.Time      `json:"not_before,omitempty"`
+	Expires        time.Time       `json:"expires"`
+	Dedupe         string          `json:"dedupe,omitempty"`
+	// Key and IfUnanswered are 2.0's.
+	Key          string                     `json:"key,omitempty"`
+	IfUnanswered string                     `json:"if_unanswered,omitempty"`
+	Ext          map[string]json.RawMessage `json:"ext,omitempty"`
+	Critical     []string                   `json:"critical,omitempty"`
 }
 
 // Problem is a validation failure, reported as RFC 9457 problem details.
@@ -126,6 +133,8 @@ type Problem struct {
 	Status int
 	Code   string
 	Detail string
+	// Extra members of the reply, such as the Ask that is in the way.
+	Extra map[string]any
 }
 
 func (p *Problem) Error() string { return p.Code + ": " + p.Detail }

@@ -27,8 +27,18 @@ type Response struct {
 	By        string    `json:"by"`
 	Via       string    `json:"via"`
 	Device    string    `json:"device"`
-	Assurance string    `json:"assurance"`
+	Assurance string    `json:"assurance,omitempty"`
 	Received  time.Time `json:"received"`
+
+	// 2.0's own fields. A response to a 2027-01 Ask never has them: it is
+	// kept the 2027-01 way, and translated for whoever reads it as 2.0.
+	Revision int        `json:"revision,omitempty"`
+	Note     string     `json:"note,omitempty"`
+	Always   string     `json:"always,omitempty"`
+	Until    *time.Time `json:"until,omitempty"`
+	Replaces string     `json:"replaces,omitempty"`
+	// Signed is the exact bytes an approval was signed over, base64url.
+	Signed string `json:"signed,omitempty"`
 }
 
 // StandingRule turns one answer into a rule for future Asks of its topic.
@@ -91,18 +101,24 @@ func SigningPayload(principal string, ask *Ask, r *Response) ([]byte, error) {
 
 // DevicePayload is what a device signs to prove it holds its key (enroll), or
 // what a verified device signs to vouch for a new one (verify).
-func DevicePayload(purpose, principal, device, keyID string) ([]byte, error) {
-	return jcs.Marshal(map[string]any{
-		"hilp":      Version,
+func DevicePayload(version, purpose, principal, device, keyID string) ([]byte, error) {
+	m := map[string]any{
 		"purpose":   purpose,
 		"principal": principal,
 		"device":    device,
-		"key_id":    keyID,
-	})
+	}
+	if keyID != "" {
+		m["key_id"] = keyID
+	}
+	// 2.0 keeps the version out of bodies; 2027-01 signed it.
+	if version == Version {
+		m["hilp"] = Version
+	}
+	return jcs.Marshal(m)
 }
 
 // ValidateResponse checks a Response against the answer it replies to.
-func ValidateResponse(r *Response, spec *AnswerSpec, now time.Time) *Problem {
+func ValidateResponse(r *Response, spec *AnswerSpec, now, expires time.Time) *Problem {
 	if !ids.ValidULID(r.ID) {
 		return invalid("response id must be a ULID")
 	}
@@ -142,6 +158,9 @@ func ValidateResponse(r *Response, spec *AnswerSpec, now time.Time) *Problem {
 		}
 		if !v.Until.After(now) {
 			return invalid("deferred needs value.until in the future")
+		}
+		if !v.Until.Before(expires) {
+			return invalid("value.until must be before the Ask expires")
 		}
 	case "question":
 		var v struct {

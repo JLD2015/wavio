@@ -13,7 +13,8 @@ client metadata document, so that it always names this server's origin.
 | `js/sync.js` | Sync with long-polling while open, the badge, the answer outbox |
 | `js/passkey.js` | Passkey registration, self-verification, and A2 signatures over the canonical response payload |
 | `js/push.js` | Web Push subscription and pusher registration |
-| `js/ask.js` | An Ask: the card, the full view, every answer type, ask back, later, decline, standing rules |
+| `js/ask.js` | An Ask: the card, the full view, every answer type, approving and signing, ask back, later, decline |
+| `js/task.js` | The person starts: a task for an agent, or something that should hold from now on |
 | `js/app.js` | Screens: sign in, set-up, the two lists (Waiting, Done), the way from one Ask to the next, settings |
 | `js/enc.js`, `js/db.js`, `js/ui.js` | base64url, synchronous SHA-256, RFC 8785 JSON, ULIDs; IndexedDB; DOM helpers, bottom sheets, switches, haptics |
 | `js/icons.js` | Every icon and the mark, drawn as SVG (no icon font, no images) |
@@ -50,8 +51,8 @@ Redesigned from scratch on 2026-12-23, at the owner's request. The idea is the m
   parameter, as signed, torn off along a wave), the suggestion and its reason, what the agent
   knows (third parties' words set apart as quotations), then your answer. The chosen answer
   turns to ink and carries the dot.
-- **What an answer rarely needs waits behind a small button:** a note, your own words, a
-  standing rule. Each opens its box in place.
+- **What an answer rarely needs waits behind a small button:** a note, your own words,
+  what should hold from now on. Each opens its box in place.
 - **One button at the thumb always says what a tap will send** ("Restart now", "Approve with
   Face ID"). The suggested answer is already selected, so agreeing is one tap. Ask back,
   Later and Decline sit under it and open bottom sheets.
@@ -113,7 +114,7 @@ No TLS needed: passkeys and service workers work on `http://localhost`.
 go build -o /tmp/hilpd ./cmd/hilpd
 export HILP_DB=/tmp/hilp.db HILP_DEV=1 HILP_PUBLIC_URL=http://localhost:8443 HILP_LISTEN=127.0.0.1:8080
 /tmp/hilpd principal add sam@fernhill.example "Sam"    # password: pw-test-123456 for the test
-/tmp/hilpd agent add otto.server@fernhill.example sam@fernhill.example "Otto (servers)"
+/tmp/hilpd agent add --may-interrupt=yes otto.server@fernhill.example sam@fernhill.example "Otto (servers)"
 /tmp/hilpd serve &
 node tools/pwa-dev.mjs &                       # http://localhost:8443/app/
 AGENT_TOKEN=hag_… node tools/pwa-e2e/e2e.mjs   # needs Playwright with Chromium
@@ -128,5 +129,5 @@ The end-to-end test signs in twice with virtual passkeys, has an agent ask a que
 A2 approval, an alert, a TEST amount, a form and a request, answers each (the approval with a
 passkey signature the server verifies), answers offline and checks the outbox delivers once,
 and approves a second device from the first. `tools/pwa-e2e/withdraw.mjs` (on a fresh database, with `CHANNEL=chromium` for notifications) checks that a withdrawn Ask leaves the inbox and that the `closed` push replaces its notification with one that stays showing (Safari revokes a subscription after pushes that end with none) until the app opens. `tools/pwa-e2e/lost-push.mjs` (on a fresh database, `CHANNEL=chromium`) checks that a lost push subscription is noticed on launch and turned back on with one tap. `tools/pwa-e2e/flow.mjs` (on a fresh database) checks the way from one Ask to the next, that nothing is cut off on the smallest iPhone at a large text size, and the wide layout. `tools/pwa-e2e/typing.mjs` (on a fresh database) checks with a simulated iPhone keyboard that the box and the send button stay in view and nothing jumps. `tools/pwa-e2e/history.mjs` (on a fresh database) checks that an Ask you
-answered shows in History at once, before its agent resolves it. `tools/pwa-e2e/approval-params.mjs` checks that an approval shows its parameters exactly as signed (nesting, dots, case, empty objects, bidi overrides). `tools/pwa-e2e/passkey-signin.mjs` (on a fresh database) checks that a passkey alone signs in: after signing out, without a tap when the session ended by itself, and with a clear message when the passkey was revoked. `tools/pwa-e2e/money.mjs` checks that an amount keeps every decimal the agent gave. Web Push delivery itself needs a real browser
+answered shows in History at once, before its agent resolves it. `tools/pwa-e2e/approval-params.mjs` checks that an approval shows its parameters exactly as signed (nesting, dots, case, empty objects, bidi overrides). `tools/pwa-e2e/passkey-signin.mjs` (on a fresh database) checks that a passkey alone signs in: after signing out, without a tap when the session ended by itself, and with a clear message when the passkey was revoked. `tools/pwa-e2e/money.mjs` checks that an amount keeps every decimal the agent gave. `tools/pwa-e2e/hilp2.mjs` (on a fresh database) checks what HILP 2.0 added, with an agent that uses `ops/tools/wavio.py`: an approval that works only once it was read, a change sent back, one use, “From now on”, an Ask that changed while it was answered, Later, and tasks. Web Push delivery itself needs a real browser
 and push service, and has not been tested on a phone yet.

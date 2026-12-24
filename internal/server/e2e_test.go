@@ -216,7 +216,7 @@ func (a *app) refreshTokens() {
 }
 
 func (a *app) enroll() map[string]any {
-	msg, _ := model.DevicePayload("hilp.device.enroll", principal, a.device, a.kid)
+	msg, _ := model.DevicePayload(model.Version, "hilp.device.enroll", principal, a.device, a.kid)
 	var out map[string]any
 	if code := a.e.do("PUT", "/client/v1/device/key", a.token, map[string]any{"jwk": crypto.PublicJWK(a.key), "signature": crypto.SignES256(a.key, msg)}, &out); code != 200 {
 		a.e.t.Fatalf("enroll: %d %v", code, out)
@@ -241,7 +241,7 @@ func (a *app) sync(since string) syncResp {
 }
 
 func (e *env) agent(id, name string) string {
-	tok, err := e.admin.AddAgent(context.Background(), id, name, principal)
+	tok, err := e.admin.AddAgent(context.Background(), id, name, principal, true)
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -536,7 +536,7 @@ func TestSecondDeviceNeedsVerification(t *testing.T) {
 	if code := e.do("GET", "/client/v1/sync", tablet.token, nil, nil); code != 403 {
 		t.Fatalf("pending device synced: %d", code)
 	}
-	msg, _ := model.DevicePayload("hilp.device.verify", principal, tablet.device, tablet.kid)
+	msg, _ := model.DevicePayload(model.Version, "hilp.device.verify", principal, tablet.device, tablet.kid)
 	if code := e.do("POST", "/client/v1/devices/"+tablet.device+"/verify", phone.token, map[string]any{"signature": crypto.SignES256(phone.key, msg)}, nil); code != 204 {
 		t.Fatalf("verify %d", code)
 	}
@@ -644,7 +644,7 @@ func TestFollowUpAndLongPoll(t *testing.T) {
 func TestLimitsAndAccess(t *testing.T) {
 	e := newEnv(t)
 	tok := e.agent("otto.quant@fernhill.example", "Otto (quant)")
-	stranger, _ := e.admin.AddAgent(context.Background(), "spam@example.com", "Spam", "")
+	stranger, _ := e.admin.AddAgent(context.Background(), "spam@example.com", "Spam", "", false)
 	q := e.question("spam@example.com")
 	if code := e.do("PUT", "/agent/v1/asks/"+q.ID, stranger, q, nil); code != 403 {
 		t.Fatalf("unallowed agent: %d", code)

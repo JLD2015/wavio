@@ -6,7 +6,7 @@
 //   AGENT_TOKEN=hag_… ACCOUNTS_TOKEN=hag_… HOME_TOKEN=hag_… SHOTS=/tmp/shots/ node tools/pwa-e2e/shots.mjs
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
-import { putAsk, event } from './agent.mjs';
+import { putAsk2, putAsk, event } from './agent.mjs';
 import { mkdirSync } from 'node:fs';
 
 const out = process.env.SHOTS || '/tmp/hilp-shots/';
@@ -78,16 +78,15 @@ await shot('all-clear');
 
 const down = await putAsk({ kind: 'alert', urgency: 'critical', topic: 'servers/website', title: 'fernhill.example is down', answer: { type: 'none' },
   facts: [{ text: 'HTTP 502 from the load balancer since 06:58', source: 'uptime check', at: new Date().toISOString() }, { text: 'I restarted the web container at 07:02. It is still failing its health check.', source: 'ops gateway' }] });
-const pay = await putAsk({ kind: 'approval', topic: 'accounting/payments', title: 'Pay Northgrid Energy R 18 420.55 for November?', expires: hours(5),
+const pay = await putAsk2({ key: 'pay', mode: 'live', kind: 'approval', topic: 'accounting/payments', title: 'Pay Northgrid Energy R 18 420.55 for November?', expires: hours(5),
   facts: [{ text: 'The tax invoice is complete and matches the meter readings for Unit 12.', source: 'Invoice INV-2026-11-0931' }, { text: 'Due on 15 December. Paying today avoids interest.', source: 'Northgrid Energy statement, 1 Dec' }],
-  recommendation: { option: 'approve', reason: 'The invoice is complete and the amount matches the meters.' },
-  answer: { type: 'choice', options: [{ id: 'approve', label: 'Approve' }, { id: 'change', label: 'Pay a different amount', text: 'required' }] },
+  recommendation: { outcome: 'approved', reason: 'The invoice is complete and the amount matches the meters.' },
   action: { type: 'bank.payment', params: { from: 'Fernhill · Main ••0042', to: 'Northgrid Energy', amount: 'ZAR 18 420.55', reference: 'INV-2026-11-0931' } } }, accounts);
-const restart = await putAsk({ kind: 'question', topic: 'servers/erpnext', title: 'Restart ERPNext now, or wait for the maintenance window?',
+const restart = await putAsk2({ key: 'restart', kind: 'question', topic: 'servers/erpnext', title: 'Restart ERPNext now, or wait for the maintenance window?',
   detail: 'Memory has been above 90% for 3 hours and the workers are swapping.\n\nA restart takes about 2 minutes. The accounting runs start at 02:20 tomorrow and need it up.',
   facts: [{ text: 'Memory at 93% for 3 hours', source: 'node_exporter', at: new Date().toISOString() }, { text: 'The accountant wrote:', quote: 'Please don’t restart before 10:00, I’m posting journals. More at http://intranet.example/x', untrusted: true, source: 'Email, 8 Dec' }],
   recommendation: { option: 'now', reason: 'Nobody is signed in, and the workers are already swapping.' },
-  answer: { type: 'choice', options: [{ id: 'now', label: 'Restart now', description: 'About 2 minutes of downtime' }, { id: 'window', label: 'Wait for the window', description: 'Saturday 02:00' }, { id: 'other', label: 'Something else', text: 'required' }] } });
+  answer: { type: 'choice', options: [{ id: 'now', label: 'Restart now', description: 'About 2 minutes of downtime' }, { id: 'window', label: 'Wait for the window', description: 'Saturday 02:00' }] } });
 const rent = await putAsk({ kind: 'question', mode: 'test', topic: 'property/deals', title: 'What rent should we offer for Unit 4?',
   recommendation: { value: { amount: '18500.00', currency: 'ZAR' }, reason: 'The market median for 120 m² on this street.' }, answer: { type: 'amount', currency: 'ZAR' } }, accounts);
 const battery = await putAsk({ kind: 'request', topic: 'home/security', title: 'Replace the battery in the front-door sensor', answer: { type: 'done' },
@@ -108,10 +107,10 @@ await open(restart);
 await shot('question');
 await page.evaluate(() => document.querySelector('.ask-pane main').scrollTo(0, 1e5));
 await shot('question-answer');
-await page.click('.option-wrap:not(.own) .option:has-text("Something else")');
+await page.click('.option-wrap.own .option');
 await page.fill('.option-wrap.on textarea', 'Restart at 10:15, after the journals are posted');
 await page.locator('.option-wrap.on textarea').blur();
-await page.click('button:has-text("Make it a rule")');
+await page.click('button:has-text("From now on")');
 await page.fill('.standing textarea', 'Never restart ERPNext while someone is signed in');
 await page.locator('.standing textarea').blur();
 await page.evaluate(() => document.querySelector('.ask-pane main').scrollTo(0, 1e5));
@@ -168,13 +167,15 @@ await waiting(3);
 await toList();
 
 // The agents act: one resolves, one asks something more.
-const view = async (a, as) => (await fetch(`http://127.0.0.1:8080/agent/v1/asks/${a.id}`, { headers: { Authorization: 'Bearer ' + (as?.token || process.env.AGENT_TOKEN), 'HILP-Version': '2027-01' } })).json();
+const V2 = '2.0-draft';
+const view = async (a, as) => (await fetch(`http://127.0.0.1:8080/agent/v1/asks/${a.id}`, { headers: { Authorization: 'Bearer ' + (as?.token || process.env.AGENT_TOKEN), 'HILP-Version': V2 } })).json();
 const paid = await view(pay, accounts);
-await event(pay.id, { type: 'resolve', response: paid.responses[0].id, text: 'Paid R 18 420.55 to Northgrid Energy at 07:31. Proof of payment is filed with the invoice.' }, accounts);
-await event(restart.id, { type: 'follow_up', title: 'The journals are posted. Restart ERPNext now?', recommendation: { value: true, reason: 'The accountant signed out at 10:12.' }, answer: { type: 'confirm' },
-  facts: [{ text: 'No one is signed in to ERPNext', source: 'ERPNext sessions', at: new Date().toISOString() }] });
+await event(pay.id, { type: 'use', response: paid.response.id, action: paid.action }, { ...accounts, version: V2 });
+await event(pay.id, { type: 'resolve', response: paid.response.id, text: 'Paid R 18 420.55 to Northgrid Energy at 07:31. Proof of payment is filed with the invoice.' }, { ...accounts, version: V2 });
+await event(restart.id, { type: 'follow_up', title: 'The journals are posted. Restart ERPNext now?', recommendation: { option: 'yes', reason: 'The accountant signed out at 10:12.' }, answer: { type: 'choice', options: [{ id: 'yes', label: 'Restart now' }, { id: 'no', label: 'Leave it' }] },
+  facts: [{ text: 'No one is signed in to ERPNext', source: 'ERPNext sessions', at: new Date().toISOString() }] }, { version: V2 });
 const ack = await view(down);
-await event(down.id, { type: 'resolve', response: ack.responses[0].id, text: 'The site is back. A full disk stopped the web container; I cleared old logs and it passed its health check at 07:19.' });
+await event(down.id, { type: 'resolve', response: ack.response.id, text: 'The site is back. A full disk stopped the web container; I cleared old logs and it passed its health check at 07:19.' }, { version: V2 });
 await page.waitForSelector(`a[data-ask="${restart.id}"][data-state="input_required"]`, { timeout: 40000 });
 await page.waitForTimeout(400);
 await shot('inbox-later');

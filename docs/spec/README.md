@@ -1,7 +1,7 @@
 # HILP specification, version 2027-01
 
-Status: draft, implemented by the reference server in this repository (`cmd/hilpd`). This is the
-version to build against. The next one, [HILP 2.0](2.0/README.md), is a draft that nothing runs yet.
+Status: draft, implemented by the reference server in this repository (`cmd/hilpd`). The
+server also speaks the next version, [HILP 2.0](2.0/README.md): build new agents against that one.
 
 HILP has three interfaces. Each is normative on its own, so that servers, apps and gateways
 from different authors work together, the way SMTP, IMAP and JMAP do for mail.

@@ -185,6 +185,47 @@ CREATE TABLE setup_links (
   used_at TEXT
 );
 `,
+	// 4: HILP 2.0 beside 2027-01. An Ask keeps the version it was made under
+	// (proto). ask_key is 2.0's key; a 2027-01 Ask's dedupe counts as one.
+	// pending_push is a notification that waits for quiet hours to end.
+	`
+ALTER TABLE asks ADD COLUMN proto TEXT NOT NULL DEFAULT '2027-01';
+ALTER TABLE asks ADD COLUMN ask_key TEXT;
+ALTER TABLE asks ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE asks ADD COLUMN deferred_until TEXT;
+ALTER TABLE asks ADD COLUMN released_at TEXT;
+ALTER TABLE asks ADD COLUMN shown_at TEXT;
+ALTER TABLE asks ADD COLUMN used_at TEXT;
+ALTER TABLE asks ADD COLUMN used_event TEXT;
+ALTER TABLE asks ADD COLUMN always TEXT;
+ALTER TABLE asks ADD COLUMN previous TEXT;
+ALTER TABLE asks ADD COLUMN repeats INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE asks ADD COLUMN next_repeat TEXT;
+ALTER TABLE asks ADD COLUMN pending_push TEXT;
+CREATE INDEX asks_key ON asks(agent, ask_key) WHERE ask_key IS NOT NULL;
+CREATE INDEX asks_agent_dedupe ON asks(agent, dedupe) WHERE dedupe IS NOT NULL;
+UPDATE asks SET released_at = (SELECT MIN(at) FROM events WHERE events.ask = asks.id AND events.state = 'delivered');
+ALTER TABLE agents ADD COLUMN last_seen TEXT;
+ALTER TABLE agents ADD COLUMN version TEXT;
+ALTER TABLE grants ADD COLUMN may_interrupt INTEGER NOT NULL DEFAULT 1;
+UPDATE grants SET may_interrupt = 0 WHERE EXISTS (SELECT 1 FROM principals p WHERE p.id = grants.principal
+  AND json_type(p.settings, '$.breakthrough') = 'array'
+  AND NOT EXISTS (SELECT 1 FROM json_each(p.settings, '$.breakthrough') WHERE value = 'critical'));
+ALTER TABLE devices ADD COLUMN last_shown TEXT;
+CREATE TABLE agent_topics (
+  agent TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+  topic TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (agent, topic)
+);
+CREATE TABLE receipts (
+  hash TEXT PRIMARY KEY,
+  device TEXT NOT NULL,
+  ask TEXT NOT NULL,
+  marks_ask INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+);
+`,
 }
 
 func migrate(ctx context.Context, db *sql.DB) error {

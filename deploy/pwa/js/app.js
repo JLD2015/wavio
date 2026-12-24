@@ -8,6 +8,7 @@ import * as passkey from './passkey.js';
 import * as push from './push.js';
 import { card, view as askView, sortAsks, agentName, face } from './ask.js';
 import * as whatsNew from './whats-new.js';
+import * as task from './task.js';
 
 const root = document.getElementById('app');
 const BASE = new URL('../', import.meta.url).pathname;
@@ -38,6 +39,7 @@ async function boot() {
 }
 
 async function start() {
+  await api.settleVersion().catch(() => {});
   try {
     const r = await api.get('/me');
     me = r;
@@ -232,11 +234,9 @@ function navBar(parent, label, title, trailing) {
 async function renderStatus() {
   const el = document.getElementById('status');
   const last = await kv.get('last_sync');
-  const settings = (await kv.get('settings')) || {};
-  const hours = settings.offline_alert_hours || 6;
-  const stale = last && Date.now() - last > hours * 3600e3;
+  const stale = last && Date.now() - last > 6 * 3600e3;
   const box = await outbox.all();
-  const waiting = box.filter((b) => b.state !== 'failed').length;
+  const waiting = box.filter((b) => !sync.settled(b)).length;
   const items = [];
   if (stale) {
     items.push(h('div', { class: 'banner alert' }, icon('alert'),
@@ -259,15 +259,20 @@ async function renderStatus() {
     if (page !== 'settings') items.push(h('div', { class: 'banner warn' }, icon('device'),
       h('div', null, h('strong', null, `“${d.name}” wants to sign in as you`)), h('a', { class: 'link', href: '#/settings/devices' }, 'Review')));
   }
-  if (waiting) items.push(h('div', { class: 'banner' }, icon('send'), h('div', null, h('strong', null, `${waiting} ${waiting === 1 ? 'answer' : 'answers'} waiting to be sent`))));
+  if (waiting) items.push(h('div', { class: 'banner' }, icon('send'), h('div', null, h('strong', null, waiting === 1 ? 'Not sent yet' : waiting + ' not sent yet'))));
   for (const f of box.filter((b) => b.state === 'failed')) {
     items.push(h('div', { class: 'banner alert' }, icon('alert'),
       h('div', null, h('strong', null, 'Not sent: “' + f.title + '”'), h('span', null, f.error)),
       h('button', { class: 'link', onclick: () => sync.dismissFailed(f.rid) }, 'Dismiss')));
   }
+  for (const c of box.filter((b) => b.state === 'changed' && here() !== '#/ask/' + encodeURIComponent(b.ask))) {
+    items.push(h('div', { class: 'banner warn' }, icon('alert'),
+      h('div', null, h('strong', null, '“' + c.title + '” changed while you answered'), h('span', null, 'Nothing was sent.')),
+      h('a', { class: 'link', href: '#/ask/' + encodeURIComponent(c.ask) }, 'Read it again')));
+  }
   if (el) el.replaceChildren(...items);
-  const pend = new Set(box.filter((b) => b.state !== 'failed').map((b) => b.ask));
-  const open = (await askStore.all()).filter((a) => sync.isOpen(a) && !pend.has(a.id));
+  const pend = new Set(box.filter((b) => !sync.settled(b)).map((b) => b.ask));
+  const open = (await askStore.all()).filter((a) => sync.waits(a) && !pend.has(a.id));
   const root_ = document.documentElement.dataset;
   root_.open = String(open.length);
   root_.wave = open.some((a) => a.urgency === 'critical') ? 'urgent' : open.some((a) => a.urgency !== 'low') ? 'waiting' : open.length ? 'low' : 'flat';
@@ -415,7 +420,7 @@ async function setupScreen() {
   top.append(
     h('div', { class: 'hero-glyph' }, icon('faceid')),
     h('h1', null, 'Protect your approvals'),
-    h('p', { class: 'lead' }, 'A passkey signs approvals that move money or can’t be undone, using Face ID, Touch ID or your device code. It also signs you in, so you won’t need your password again.'));
+    h('p', { class: 'lead' }, 'A passkey signs what you approve, using Face ID, Touch ID or your device code. It also signs you in, so you won’t need your password again.'));
   body.append(
     create,
     useExisting,
@@ -462,7 +467,7 @@ function signOutButton() {
 
 async function pendingByAsk() {
   const m = new Map();
-  for (const b of await outbox.all()) m.set(b.ask, b.state === 'failed' ? 'Not sent' : 'Sending…');
+  for (const b of await outbox.all()) if (b.state !== 'changed') m.set(b.ask, { failed: 'Not sent', waiting: 'Not sent yet' }[b.state] || 'Sending…');
   return m;
 }
 
@@ -477,11 +482,16 @@ const things = (n) => word(n) + (n === 1 ? ' thing' : ' things');
 // Waiting: what is first in line, large, and the rest under it.
 function waitingList(selected) {
   const list = h('div', { class: 'lists' });
+  const add = h('button', { type: 'button', class: 'add', 'aria-label': 'New task', hidden: true, onclick: () => task.taskSheet() }, icon('plus'));
   const notify = h('div');
   const refresh = async () => {
     const all = await askStore.all();
     const pend = await pendingByAsk();
-    const open = sortAsks(all.filter((a) => sync.isOpen(a) && !pend.has(a.id)));
+    const mine = sortAsks(all.filter((a) => sync.isOpen(a) && !pend.has(a.id)));
+    const open = mine.filter(sync.waits);
+    const later = mine.filter(sync.isLater).sort((a, b) => new Date(a.deferred_until) - new Date(b.deferred_until));
+    await task.load();
+    add.hidden = !task.canStart();
     const rows = (l) => l.map((a) => card(a, null, { on: a.id === selected }));
     const now = open.filter((a) => a.urgency !== 'low');
     const low = open.filter((a) => a.urgency === 'low');
@@ -495,12 +505,15 @@ function waitingList(selected) {
     list.replaceChildren(...[
       now.length ? section(null, [card(now[0], null, { hero: true, on: now[0].id === selected }), ...rows(now.slice(1))]) : null,
       low.length ? section(now.length ? 'When you have time' : null, rows(low)) : null,
+      later.length ? section('Later', rows(later)) : null,
     ].filter(Boolean));
   };
   const st = push.status();
   if (st.needsInstall) notify.append(installHint());
   else if (st.supported && st.permission === 'default') notify.append(notifyPrompt(notify));
-  return { frame: listFrame(notify, list), refresh };
+  const frame = listFrame(notify, list);
+  frame.querySelector('.headline').append(add);
+  return { frame, refresh };
 }
 
 const listPane = (selected) => (lastTab === 'history' ? doneList(selected) : waitingList(selected));
@@ -548,7 +561,7 @@ async function askScreen(id) {
   // someone who is answering what can't.
   const others = async (low) => {
     const pend = await pendingByAsk();
-    return sortAsks((await askStore.all()).filter((a) => a.id !== id && sync.isOpen(a) && !pend.has(a.id) && !skipped.has(a.id) && (low || a.urgency !== 'low')));
+    return sortAsks((await askStore.all()).filter((a) => a.id !== id && sync.waits(a) && !pend.has(a.id) && !skipped.has(a.id) && (low || a.urgency !== 'low')));
   };
   const advance = (next) => { cameUp = !!next; if (next) swap('#/ask/' + encodeURIComponent(next.id), 'next'); else back(list); };
   // A second tap meant for the last Ask must not answer this one.
@@ -557,6 +570,7 @@ async function askScreen(id) {
   let isLow = false;
   more.addEventListener('click', async () => { skipped.add(id); advance((await others(isLow))[0]); });
   let seenSent = false;
+  let changing = false;
   const refresh = async () => {
     if (side) await side.refresh();
     let a = await askStore.get(id);
@@ -568,6 +582,7 @@ async function askScreen(id) {
     }
     isLow = a.urgency === 'low';
     const pend = (await pendingByAsk()).get(id);
+    const draft = ((await outbox.all()).find((b) => b.ask === id && b.state === 'changed') || {}).draft;
     const left = sync.isOpen(a) && !pend && lastTab !== 'history' ? (await others(isLow)).length : 0;
     more.hidden = !left;
     more.replaceChildren(left + ' more', icon('chevron'));
@@ -576,21 +591,27 @@ async function askScreen(id) {
     const deviceNames = Object.fromEntries(((await kv.get('devices')) || []).map((d) => [d.id, d.name]));
     // Don't redraw under the person's fingers: only when the Ask changed.
     // Being marked as seen, by this very screen, is no change.
-    const key = a.version + '|' + (a.state === 'seen' ? 'delivered' : a.state) + '|' + (pend || '');
+    const key = a.version + '|' + (a.state === 'seen' ? 'delivered' : a.state) + '|' + (pend || '') + '|' + changing + '|' + !!draft;
     if (holder.dataset.v === key) return;
     holder.dataset.v = key;
     const v = askView(a, {
       principal: me.principal.id,
       pending: pend,
+      draft,
+      changing,
+      onChange: () => { changing = true; refresh(); },
       deviceNames,
       passkeyIds: me.device.passkey && me.device.passkey.credential_id ? [me.device.passkey.credential_id] : [],
       onAnswered: async (r) => {
+        const again = changing;
+        changing = false;
+        if (r.sent === 'changed' || r.sent === 'failed') { await refresh(); main.scrollTo({ top: 0, behavior: 'smooth' }); return; }
         const queue = lastTab === 'history' ? [] : await others(isLow);
-        const sub = !navigator.onLine ? 'It will be sent when you’re back online.' : queue.length ? word(queue.length) + ' more' : null;
-        const title = { answered: r.signed ? 'Signed and sent' : 'Sent', declined: 'Declined', deferred: 'See you later', question: 'Asked ' + r.agent }[r.outcome] || 'Sent';
+        const sub = r.sent === 'waiting' ? 'It goes when your server answers. It counts only if it gets there in time.' : queue.length ? word(queue.length) + ' more' : null;
+        const title = r.sent === 'waiting' ? 'Not sent yet' : { approved: 'Approved', answered: r.signed ? 'Signed and sent' : 'Sent', declined: 'Declined', deferred: 'See you later', question: 'Asked ' + r.agent }[r.outcome] || 'Sent';
         await celebrate(title, sub);
         // Straight on to the next, unless they have gone somewhere else meanwhile.
-        if (here() === '#/ask/' + encodeURIComponent(id)) advance(queue[0]);
+        if (here() === '#/ask/' + encodeURIComponent(id)) if (again) await refresh(); else advance(queue[0]);
       },
     });
     holder.replaceChildren(v.body);
@@ -665,7 +686,7 @@ const SETTINGS = {
   notifications: ['Notifications', (d) => [notificationsSection(), d.settings ? deliveryForm(d.settings) : null]],
   devices: ['Devices', (d) => [devicesSection(d.devices)]],
   agents: ['Agents', (d) => [agentsSection(d.agents)]],
-  rules: ['Standing rules', (d) => [policiesSection(d.policies)]],
+  rules: ['Old standing rules', (d) => [policiesSection(d.policies)]],
   about: ['This device', () => [group(null,
     cell('Device', null, h('span', { class: 'value' }, me.device.name)),
     cell('Passkey', null, h('code', { class: 'value' }, shortKey(deviceKeyId(me.device)))),
@@ -688,7 +709,7 @@ function settingsHome({ settings, devices, agents, policies }) {
       link('notifications', 'bell', 'Notifications', !on ? 'Off' : quiet ? 'Quiet ' + quiet.start + ' to ' + quiet.end : 'On'),
       link('devices', 'device', 'Devices', pending ? pending + ' to approve' : String(devices.filter((d) => d.status !== 'revoked').length), !!pending),
       link('agents', 'agent', 'Agents', String(agents.length)),
-      link('rules', 'rule', 'Standing rules', policies.length ? String(policies.length) : 'None'),
+      policies.length ? link('rules', 'rule', 'Old standing rules', String(policies.length)) : null,
       link('about', 'lock', 'This device', '')),
     h('section', { class: 'settings-group' }, h('div', { class: 'group' },
       h('button', { class: 'cell action danger', onclick: () => sheet('Sign out of Wavio?', (close) => [
@@ -739,42 +760,31 @@ function deliveryForm(s) {
   const quiet = toggle({ checked: !!s.quiet_hours, 'aria-label': 'Quiet hours' });
   const qs = h('input', { type: 'time', required: true, value: s.quiet_hours ? s.quiet_hours.start : '23:00', 'aria-label': 'Quiet hours start' });
   const qe = h('input', { type: 'time', required: true, value: s.quiet_hours ? s.quiet_hours.end : '07:00', 'aria-label': 'Quiet hours end' });
-  const bt = [['critical', 'Urgent'], ['normal', 'Normal'], ['low', 'Low']].map(([u, l]) => [u, l, h('input', { type: 'checkbox', checked: (s.breakthrough || []).includes(u) })]);
   const rem = pick('Remind me', s.reminder_hours, [[1, 'Every hour'], [3, 'Every 3 hours'], [6, 'Every 6 hours'], [12, 'Every 12 hours'], [24, 'Every day'], [48, 'Every 2 days'], [168, 'Every week']], 'hours');
-  const esc = pick('Raise low to normal', s.escalate_after, [[1, '1 reminder'], [2, '2 reminders'], [3, '3 reminders'], [5, '5 reminders'], [10, '10 reminders']], 'reminders');
-  const off = pick('Warn if the server is silent', s.offline_alert_hours, [[1, '1 hour'], [3, '3 hours'], [6, '6 hours'], [12, '12 hours'], [24, '1 day']], 'hours');
   const lock = h('select', { 'aria-label': 'Lock screen shows' }, h('option', { value: 'generic', selected: s.lock_screen === 'generic' }, 'Nothing'), h('option', { value: 'title', selected: s.lock_screen === 'title' }, 'Who and what'));
   const row = (text, sub, control, hidden) => h('label', { class: 'cell', hidden }, h('span', { class: 'cell-text' }, h('span', null, text), sub ? h('span', { class: 'desc' }, sub) : null), control);
   const from = row('From', null, qs);
   const to = row('To', null, qe);
-  const breaks = h('div', { class: 'cell stack' }, h('span', { class: 'cell-text' }, h('span', null, 'Let through anyway')),
-    h('div', { class: 'chips' }, bt.map(([, l, cb]) => h('label', { class: 'chip' }, cb, h('span', null, l)))));
-  const paintQuiet = () => { from.hidden = to.hidden = breaks.hidden = !quiet.checked; };
+  const paintQuiet = () => { from.hidden = to.hidden = !quiet.checked; };
   paintQuiet();
   const form = h('form', { class: 'delivery', onsubmit: (e) => e.preventDefault() },
     group('Quiet hours',
-      row('Quiet hours', 'Hold notifications while you rest', quiet),
-      from, to, breaks,
+      row('Quiet hours', 'Hold notifications while you rest. Which agents may still interrupt is under Agents.', quiet),
+      from, to,
       row('Time zone', null, tz)),
     group('Reminders',
-      row('Remind me', null, rem),
-      row('Raise low to normal', 'After this many reminders', esc)),
-    group('Privacy and safety',
-      row('Lock screen shows', 'Never payments or private facts', lock),
-      row('Warn if the server is silent', 'After this long', off)));
+      row('Remind me', null, rem)),
+    group('Privacy',
+      row('Lock screen shows', 'Never payments or private facts', lock)));
   let saving = Promise.resolve();
   form.addEventListener('change', () => {
     paintQuiet();
     if (!form.checkValidity()) return;
     const v = {
-      ...s,
       timezone: tz.value,
       quiet_hours: quiet.checked ? { start: qs.value, end: qe.value } : null,
-      breakthrough: bt.filter(([, , cb]) => cb.checked).map(([u]) => u),
       reminder_hours: Number(rem.value),
-      escalate_after: Number(esc.value),
       lock_screen: lock.value,
-      offline_alert_hours: Number(off.value),
     };
     // One at a time and in order, so the last change is the one that stays.
     saving = saving.then(() => api.call('PUT', '/settings', v)).then(async (r) => {
@@ -797,7 +807,7 @@ function devicesSection(devices) {
     h('span', { class: 'cell-icon' + (d.status === 'pending' ? ' warn' : '') }, icon('device')),
     h('span', { class: 'cell-text' },
       h('span', null, d.name, d.current ? h('span', { class: 'tag' }, 'This device') : null),
-      h('span', { class: 'desc' }, d.status === 'pending' ? 'Waiting for your approval' : [d.status === 'verified' ? null : d.status, d.client_name, d.last_seen ? 'seen ' + relative(d.last_seen) : null].filter(Boolean).join(' · '))),
+      h('span', { class: 'desc' }, d.status === 'pending' ? 'Waiting for your approval' : [d.status === 'verified' ? null : d.status, d.client_name, d.last_seen ? 'seen ' + relative(d.last_seen) : null, d.last_shown ? 'last notification ' + relative(d.last_shown) : null].filter(Boolean).join(' · '))),
     d.status === 'pending' ? h('button', { class: 'primary small', onclick: () => verifyDevice(d) }, 'Approve')
       : d.current ? null : h('button', { class: 'link danger', 'aria-label': 'Remove ' + d.name, onclick: () => removeDevice(d) }, 'Remove'))));
 }
@@ -819,21 +829,30 @@ function verifyDevice(d) {
 
 function agentsSection(agents) {
   if (!agents.length) return group(null, h('div', { class: 'cell' }, h('span', { class: 'cell-text' }, h('span', { class: 'desc' }, 'No agents yet. Your server’s operator adds them (hilpd agent add).'))));
-  return group(null, agents.map((a) => {
-    const allowed = toggle({ checked: a.allowed, 'aria-label': 'Allow ' + (a.agent.name || a.agent.id) });
-    allowed.addEventListener('change', () => api.call('PATCH', '/agents/' + encodeURIComponent(a.agent.id), { allowed: allowed.checked })
-      .then(() => sync.restart()).catch((e) => { allowed.checked = !allowed.checked; toast(e.message, 'error'); }));
-    return [
-      h('label', { class: 'cell' },
-        face({ agent_info: a.agent }),
-        h('span', { class: 'cell-text' }, h('span', null, a.agent.name || a.agent.id), h('span', { class: 'desc clip' }, a.agent.id, a.enabled === false ? ' · disabled by the operator' : '')),
-        allowed),
-    ];
-  }));
+  const name = (a) => a.name || a.id;
+  const change = (a, box, field) => api.call('PATCH', '/agents/' + encodeURIComponent(a.id), { [field]: box.checked })
+    .then(() => { a[field] = box.checked; sync.restart(); }).catch((e) => { box.checked = !box.checked; toast(e.message, 'error'); });
+  const open = (a) => sheet(name(a), () => {
+    const row = (text, sub, field) => {
+      const box = toggle({ checked: a[field], 'aria-label': text });
+      box.addEventListener('change', () => change(a, box, field));
+      return h('label', { class: 'cell' }, h('span', { class: 'cell-text' }, h('span', null, text), h('span', { class: 'desc' }, sub)), box);
+    };
+    return [h('p', { class: 'sheet-text' }, a.id, a.last_seen ? h('span', { class: 'desc' }, 'Last seen ' + relative(a.last_seen)) : null),
+      h('div', { class: 'group' },
+        row('Can ask you', 'Off: its questions no longer reach you', 'allowed'),
+        row('Can interrupt', 'Its urgent alerts come through quiet hours', 'may_interrupt'))];
+  });
+  return group(null, agents.map((a) => h('button', { type: 'button', class: 'cell row', onclick: () => open(a) },
+    face({ agent_info: a }),
+    h('span', { class: 'cell-text' }, h('span', null, name(a)),
+      h('span', { class: 'desc clip' }, a.enabled === false ? 'Disabled by the operator' : !a.allowed ? 'Can’t ask you' : [a.last_seen ? 'Seen ' + relative(a.last_seen) : 'Not seen yet', a.may_interrupt ? 'can interrupt' : null].filter(Boolean).join(' · '))),
+    icon('chevron', 'go-in'))));
 }
 
+// Rules kept by the server for agents still on 2027-01. An agent that moves to
+// 2.0 is handed its own, writes them down and tells you.
 function policiesSection(policies) {
-  if (!policies.length) return group(null, h('div', { class: 'cell' }, h('span', { class: 'cell-text' }, h('span', { class: 'desc' }, 'None yet. Tap “Make it a rule” when you answer, and the agent won’t need to ask again.'))));
   return group(null, policies.map((p) => h('div', { class: 'cell' },
     h('span', { class: 'cell-text' }, h('span', null, p.text), h('span', { class: 'desc' }, [p.agent, p.topic, when(p.created)].filter(Boolean).join(' · '))),
     h('button', { class: 'link danger', onclick: (e) => busy(e.currentTarget, api.call('DELETE', '/policies/' + encodeURIComponent(p.id)).then(() => sync.restart()).catch((err) => toast(err.message, 'error'))) }, 'Revoke'))));

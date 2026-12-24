@@ -157,6 +157,9 @@ main.tabbed { max-width: 640px; margin: 0 auto; padding: calc(var(--safe-top) + 
 .headline h1 { font-size: 1.96rem; }
 .headline { padding: 24px 0 22px; min-height: 108px; }
 .headline h1.urgent { color: var(--bad); }
+.headline { position: relative; }
+.headline .add { position: absolute; right: 0; top: 20px; width: 44px; padding: 0; }
+.headline:has(.add:not([hidden])) h1 { padding-right: 56px; }
 .headline p { color: var(--ink-2); font-size: 1.06rem; margin-top: 5px; letter-spacing: -.01em; }
 h2.section { font-size: .84rem; font-weight: 600; color: var(--ink-2); padding: 30px 0 4px; }
 .lists > .list:first-child h2.section { padding-top: 0; }
@@ -301,7 +304,10 @@ section.action {
 .action-system { font-size: .86rem; color: var(--ink-2); }
 .action table { width: 100%; border-collapse: collapse; margin: 14px 0 12px; }
 .action th, .action td { padding: 11px 0; border-top: 1px solid var(--line); vertical-align: baseline; font-size: .95rem; }
-.action th { text-align: left; font-weight: 400; color: var(--ink-2); padding-right: 18px; max-width: 45vw; overflow-wrap: anywhere; }
+.action th, .action td { position: relative; }
+.mark { position: absolute; left: 0; top: 0; width: 1px; height: 1px; }
+.action td .mark { top: auto; bottom: 0; }
+.action th { text-align: left; font-weight: 400; color: var(--ink-2); padding-right: 18px; min-width: 6.4em; max-width: 45vw; overflow-wrap: anywhere; }
 .action td { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .digest { display: flex; align-items: center; gap: 7px; font-size: .78rem; color: var(--ink-2); }
 .digest .icon { width: 15px; height: 15px; }
@@ -355,6 +361,18 @@ details.original .facts { padding: 6px 0 8px; }
 .extra .icon { width: 17px; height: 17px; }
 .extra.on .icon { display: none; } .extra.on { padding-left: 16px; }
 .standing .desc { padding: 7px 18px 0; }
+.standing .desc:first-child { padding: 0 18px 7px; }
+.nothing { padding: 7px 18px 0; }
+.btn-glyph { display: contents; }
+.sheet .standing, .sheet .extras { margin-top: 10px; }
+
+/* What should hold from now on, in both sides' words. */
+.wish { padding: 16px 18px; border-radius: 20px; background: var(--fill); margin-bottom: 26px; }
+.wish.lost { background: var(--bad-soft); }
+.wish p { overflow-wrap: anywhere; } .wish p + p { margin-top: 10px; }
+.wish .link { padding: 0; margin: 4px 0 -10px; }
+.added { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 14px; }
+.ask > .banner { margin-bottom: 18px; } .ask > .banner + .also { margin-top: 0; }
 .amount { display: flex; align-items: baseline; justify-content: center; gap: 10px; padding: 14px 0 10px; border-bottom: 2px solid var(--line); }
 .currency { font-size: 1.24rem; font-weight: 600; color: var(--ink-2); }
 .hero-input { font-size: 3rem; line-height: 1.1; font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums; min-height: 72px; text-align: center; }
@@ -498,13 +516,14 @@ a.cell:active { background: var(--fill-2); }
 .cell select { background-color: transparent; color: var(--ink-2); padding: 6px 20px 6px 4px; text-overflow: ellipsis; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.5 4.5 6 2l2.5 2.5m-5 3L6 10l2.5-2.5' fill='none' stroke='%238e8e93' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 2px center; background-size: 14px; }
 .cell textarea { background: var(--fill-2); }
 .cell .switch, .cell .chip { order: 2; }
+button.cell.row { width: 100%; font-weight: inherit; border-radius: 0; text-align: left; justify-content: flex-start; background: none; }
 .cell.action { width: 100%; justify-content: center; background: none; border-radius: 0; }
 .cell.action.danger { color: var(--bad); }
 .cell button.small, .cell button.link { flex: none; }
 .optional { color: var(--ink-2); font-size: .8rem; font-weight: 400; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip { position: relative; cursor: pointer; }
-.chip input[type=checkbox]:not(.switch) { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; }
+.chip input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; }
 .chip span { display: grid; place-items: center; min-height: 44px; padding: 0 20px; border-radius: 999px; background: var(--fill-2); font-size: .92rem; font-weight: 600; color: var(--ink-2); transition: background-color .2s, color .2s; }
 .chip input:checked + span { background: var(--ink); color: var(--bg); }
 .chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
