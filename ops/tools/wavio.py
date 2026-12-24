@@ -103,7 +103,7 @@ def summary(v):
     """An Ask without the bulk: signatures and the log stay out."""
     out = {k: v.get(k) for k in ("id", "key", "topic", "kind", "mode", "urgency", "state", "title", "revision", "created", "expires",
                                  "deferred_until", "always", "used")}
-    for k in ("detail", "action", "follow_up", "resolution", "withdrawal", "previous"):
+    for k in ("detail", "facts", "action", "follow_up", "resolution", "withdrawal", "previous"):
         if v.get(k) is not None:
             out[k] = v[k]
     slim = lambda r: r and {k: x for k, x in r.items() if k not in ("signed", "proof")}
