@@ -1,6 +1,6 @@
 // HILP service worker: the app shell offline, Web Push, notification taps.
 // A classic script (not a module) so every browser with Web Push runs it.
-const VERSION = 'hilp-pwa-23';
+const VERSION = 'hilp-pwa-24';
 const BASE = new URL('./', self.registration.scope).pathname; // "/app/"
 const SHELL = [
   '', 'index.html', 'app.css', 'manifest.webmanifest',
@@ -74,14 +74,15 @@ async function shown(d, title, options) {
 // screen: Safari counts a push whose notification is closed at once as a
 // silent push, and after about three it revokes the subscription without a
 // word, so notifications stop until the app is opened and they are turned
-// back on. The app closes these replacements the next time it opens.
+// back on. The app closes these replacements while it is open, once they have
+// been up for some seconds, or else the next time it opens (push.js, tidy).
 async function closeAsk(d, open) {
   const tag = d.ask || 'hilp';
   const why = { answered: 'Answered', resolved: 'Done', expired: 'Expired' }[d.closed_as] || 'No longer needed';
   await shown(d, d.agent || 'Wavio', {
     body: d.title ? why + ': ' + d.title : why + '. Nothing to do.',
     tag, silent: true, renotify: false,
-    icon: BASE + 'icons/icon-192.png', badge: BASE + 'icons/badge-96.png', data: { ask: d.ask || null, closed: true },
+    icon: BASE + 'icons/icon-192.png', badge: BASE + 'icons/badge-96.png', data: { ask: d.ask || null, closed: true, at: Date.now() },
   });
   if (open !== null && self.navigator.setAppBadge) {
     await (open ? self.navigator.setAppBadge(open) : self.navigator.clearAppBadge()).catch(() => {});

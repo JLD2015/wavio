@@ -89,10 +89,21 @@ export async function refresh() {
 
 // Close the "No longer needed" notifications the service worker left in
 // place of withdrawn Asks (it must not close them itself: sw.js, closeAsk).
+// Only while the app is in view, and only once a notification has been up for
+// STAYS: closed any sooner, its push could count as a silent one.
+const STAYS = 5000;
+let later = null;
 export async function tidy() {
-  if (!('serviceWorker' in navigator)) return;
+  if (!('serviceWorker' in navigator) || document.visibilityState !== 'visible') return;
   const reg = await navigator.serviceWorker.ready;
-  for (const n of await reg.getNotifications()) if (n.data && n.data.closed) n.close();
+  let wait = 0;
+  for (const n of await reg.getNotifications()) {
+    if (!n.data || !n.data.closed) continue;
+    const left = Math.min(STAYS, (n.data.at || 0) + STAYS - Date.now());
+    if (left > 0) wait = Math.max(wait, left); else n.close();
+  }
+  clearTimeout(later);
+  if (wait) later = setTimeout(() => tidy().catch(() => {}), wait);
 }
 
 export async function disable() {
