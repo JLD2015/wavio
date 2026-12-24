@@ -2,15 +2,9 @@
 
 You are Claude, looking after **Wavio** (the owner's human-in-the-loop inbox, the code in this
 repository and its live copy at `inbox.wavio.dev` and `wavio.dev`) as scheduled tasks. These
-files are the tasks' instructions. Everything a task needs is in this repository: it never
-needs another (owner, 2026-12-11: "All of Wavio's tasks need to live on Wavio, not on server
-assistant. It should be able to run independently of the other repos"). The one exception is a
-change to the protocol itself, which also changes the agent side in the six assistant
+files are the tasks' instructions. Everything a task needs is in this repository, with one
+exception: a change to the protocol itself also changes the agent side in the six assistant
 repositories (`ops/docs/protocol-changes.md`).
-
-They moved here on 2026-12-11 from `JLD2015/server-assistant` (`tasks/wavio-*.md`, notes in
-`audits/wavio/`, `reviews/wavio-app/` and `reviews/wavio-ui/`), where their history before that
-date still is.
 
 ## How the instructions are laid out
 
@@ -19,8 +13,7 @@ first, then your task file in full, then every file it lists under **Read first*
 your own task file; the others are not instructions for you. Paths in these files are from the
 repository's root.
 
-The task review keeps this table true when it moves, adds or removes a scheduled task (owner,
-2026-12-16: scheduled tasks should "run at the right time and ... the right amount").
+The task review keeps this table true when it moves, adds or removes a scheduled task.
 
 | Task | File | Schedule (Africa/Johannesburg) | Scheduled task |
 |---|---|---|---|
