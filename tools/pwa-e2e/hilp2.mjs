@@ -229,6 +229,9 @@ check('a cancelled task is gone', agent(['get', tasks[0].id]).state === 'withdra
 const off = agent(['ask', '-'], { key: 'off', topic: 'server/web', title: 'Keep the staging site?', answer: { type: 'text' } });
 await open(off.id, 'Keep the staging');
 await page.fill('.answer textarea', 'Until March');
+for (let i = 0; i < 40 && agent(['get', off.id]).state !== 'seen'; i++) await page.waitForTimeout(100);
+await page.waitForTimeout(700);
+check('being marked as seen leaves what was typed', (await page.inputValue('.answer textarea')) === 'Until March');
 await page.route('**/client/v1/**', (rt) => rt.abort());
 await page.click(primary);
 await page.waitForSelector('.celebrate-title:has-text("Not sent yet")');

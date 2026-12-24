@@ -571,6 +571,7 @@ async function askScreen(id) {
   more.addEventListener('click', async () => { skipped.add(id); advance((await others(isLow))[0]); });
   let seenSent = false;
   let changing = false;
+  let drawn = null; // what the screen shows
   const refresh = async () => {
     if (side) await side.refresh();
     let a = await askStore.get(id);
@@ -589,11 +590,13 @@ async function askScreen(id) {
     more.setAttribute('aria-label', 'Skip to the next one. ' + left + ' more waiting.');
     await renderStatus();
     const deviceNames = Object.fromEntries(((await kv.get('devices')) || []).map((d) => [d.id, d.name]));
-    // Don't redraw under the person's fingers: only when the Ask changed.
-    // Being marked as seen, by this very screen, is no change.
-    const key = a.version + '|' + (a.state === 'seen' ? 'delivered' : a.state) + '|' + (pend || '') + '|' + changing + '|' + !!draft;
-    if (holder.dataset.v === key) return;
-    holder.dataset.v = key;
+    // Don't redraw under the person's fingers, which loses what they typed:
+    // only when something on the screen changed. Being marked as seen, by this
+    // very screen, or as shown on a phone, is no change.
+    const { version, updated, released_at, shown_at, reminders, log, state, ...shown } = a;
+    const key = JSON.stringify(shown) + '|' + (state === 'seen' ? 'delivered' : state) + '|' + (pend || '') + '|' + changing + '|' + !!draft;
+    if (drawn === key) return;
+    drawn = key;
     const v = askView(a, {
       principal: me.principal.id,
       pending: pend,
