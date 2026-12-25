@@ -118,14 +118,11 @@ night has work** read what it needs, in full:
 ## Owner decisions for this task
 
 - **What it is for:** the four points at the top. For the Wavio tasks only (2026-12-11).
-- **No reports** (2026-12-10 and 2026-12-11): the measurements and notes are its own memory.
-- **Merges need no approval** (2026-12-08).
-- **The experiments live in Baserow** (2026-12-11), in Wavio's own database; the per-run
-  measurements stay in `ops/review/metrics.csv`.
+- **The experiments live in Baserow, the per-run measurements in `ops/review/metrics.csv`**
+  (2026-12-11).
 - **Sunday to Friday at 23:47 SAST, never Saturday** (2026-12-11: "lined up to work correctly with
-  the other tasks"): "Wavio -> Task Review", `CRON_TZ=Africa/Johannesburg 47 23 * * 0-5`, in the
-  Claude project "Wavio", each run a new thread on the "Wavio" environment. Sunday's run sees all
-  three weekend tasks finished; on Saturday UI/UX is running.
+  the other tasks"): `CRON_TZ=Africa/Johannesburg 47 23 * * 0-5`. Sunday's run sees all three
+  weekend tasks finished; on Saturday UI/UX is running.
 
 ## Run mode
 
@@ -144,8 +141,7 @@ Keep a running log in the scratchpad (never secrets).
   this task fired in the last 8 hours and is still working, if `origin/main` (after `git fetch
   origin`) already has tonight's `task-review` row, or if an open `Wavio review <tonight>` PR
   exists. A continuation inside your own session is the same run: carry on.
-- **Repository.** `JLD2015/wavio` checked out with write access (`add_repo` if it isn't). If you
-  can't get it, send a Wavio alert and stop.
+- **Repository.** `JLD2015/wavio` checked out with write access (`add_repo` if it isn't).
 - **Wavio.** `python3 ops/tools/wavio.py me` must answer `mira.server@daltoncollective.com`. Then
   `open --topic server/wavio-review`: act once on each answer and resolve it. `yes`: make it
   tonight, as an experiment if it can be measured. `other`: the same, as he worded it, if clear.
@@ -287,10 +283,8 @@ evidence as `facts`, the exact before and after in `detail`, `key`
 ### 9. Tell him in the app
 
 Only when the night **kept** an experiment he would notice: add **one** item to
-`deploy/pwa/whats-new.json` in the night's PR, in plain words with the measured effect, for example
-`{"title": "The UI task asks better questions", "detail": "Over its last two runs none of its
-questions needed your own answer, down from half."}`. Keep items on `main` that aren't live yet and
-the file's `id`; otherwise start `{"id": "<YYYY-MM-DD>-review", "date": "<YYYY-MM-DD>", "title":
+`deploy/pwa/whats-new.json` in the night's PR (`{"title": "...", "detail": "..."}`), in plain words
+with the measured effect. Keep items on `main` that aren't live yet and the file's `id`; otherwise start `{"id": "<YYYY-MM-DD>-review", "date": "<YYYY-MM-DD>", "title":
 "What's new", "items": [...]}`. The file is public: never a secret, an address or anything from an
 Ask. Check that it parses as JSON. The code audit deploys it.
 
