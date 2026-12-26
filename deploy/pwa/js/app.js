@@ -580,7 +580,7 @@ async function askScreen(id) {
   cameUp = false;
   let isLow = false;
   more.addEventListener('click', async () => { skipped.add(id); advance((await others(isLow))[0]); });
-  let seenSent = false;
+  let reported = null; // what the server was told was opened
   let changing = false;
   let drawn = null; // what the screen shows
   const refresh = async () => {
@@ -606,6 +606,14 @@ async function askScreen(id) {
     // very screen, or as shown on a phone, is no change.
     const { version, updated, released_at, shown_at, reminders, log, state, ...shown } = a;
     const key = JSON.stringify(shown) + '|' + (state === 'seen' ? 'delivered' : state) + '|' + (pend || '') + '|' + changing + '|' + !!draft;
+    // Opening a critical one is what stops it from coming back every few
+    // minutes, each time it starts again: when it asks something more, is
+    // raised to critical, or is back after "Later".
+    const opened = a.urgency === 'critical' && sync.isOpen(a) ? [a.revision, a.deferred_until].join() : a.state === 'delivered' ? 'new' : null;
+    if (opened && opened !== reported) {
+      reported = opened;
+      api.call('POST', '/asks/' + encodeURIComponent(id) + '/seen').catch(() => { if (reported === opened) reported = null; });
+    }
     if (drawn === key) return;
     drawn = key;
     const v = askView(a, {
@@ -631,10 +639,6 @@ async function askScreen(id) {
     holder.replaceChildren(v.body);
     dockSlot.replaceChildren(...(v.dock ? [v.dock] : []));
     navTitle.textContent = agentName(a);
-    if (!seenSent && a.state === 'delivered') {
-      seenSent = true;
-      api.call('POST', '/asks/' + encodeURIComponent(id) + '/seen').catch(() => {});
-    }
   };
   // The agent's name appears in the bar once the header scrolls under it.
   main.addEventListener('scroll', () => navTitle.classList.toggle('show', main.scrollTop > 56), { passive: true });
