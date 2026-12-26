@@ -227,6 +227,12 @@ function headline(title, sub, urgent = false) {
   document.getElementById('subtitle').textContent = sub;
 }
 
+// A setting's name moves into the bar once its large title has scrolled under it.
+window.addEventListener('scroll', () => {
+  const t = document.querySelector('.page-title');
+  if (t) document.querySelector('.nav-title').classList.toggle('show', t.getBoundingClientRect().bottom < document.querySelector('header.nav').offsetHeight - 12);
+}, { passive: true });
+
 // A screen over the lists: a bar with the way back, and what is on it.
 function navBar(parent, label, title, trailing) {
   return h('header', { class: 'nav' },
@@ -729,7 +735,7 @@ function settingsScreen(which) {
   const sub = SETTINGS[which];
   const body = h('div', { class: 'settings' });
   mount(root, h('div', { class: 'pane whole' },
-    navBar(sub ? '#/settings' : lastTab === 'history' ? '#/history' : '#/', sub ? 'Settings' : lastTab === 'history' ? 'Done' : 'Waiting', h('span', { class: 'nav-title show' }, sub ? '' : 'Settings')),
+    navBar(sub ? '#/settings' : lastTab === 'history' ? '#/history' : '#/', sub ? 'Settings' : lastTab === 'history' ? 'Done' : 'Waiting', h('span', { class: 'nav-title' + (sub ? '' : ' show') }, sub ? sub[0] : 'Settings')),
     h('main', { class: 'pushed' }, h('div', { id: 'status' }), sub ? h('h1', { class: 'page-title' }, sub[0]) : null, body)));
   let shown = null;
   const refresh = async () => {

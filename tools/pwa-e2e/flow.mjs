@@ -98,7 +98,10 @@ for (const size of ['17px', '28px']) {
     check(`320 points, ${size} text, ${to.slice(0, 16)}: every label whole ${cut.join(' | ')}`, cut.length === 0);
   }
 }
-await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+await page.evaluate(() => { document.documentElement.style.fontSize = ''; location.hash = '#/settings/notifications'; });
+await page.waitForSelector('form.delivery');
+const barTitle = (y) => page.evaluate(async (to) => { window.scrollTo(0, to); await new Promise((r) => setTimeout(r, 400)); const t = document.querySelector('.nav-title'); return t.textContent + getComputedStyle(t).opacity; }, y);
+check('a setting’s name moves into the bar when its title scrolls away, and back', (await barTitle(300)) === 'Notifications1' && (await barTitle(0)) === 'Notifications0');
 
 // A wide screen: the list and the Ask side by side.
 await page.setViewportSize({ width: 1180, height: 820 });
