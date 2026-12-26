@@ -352,6 +352,11 @@ function changedNote(ask, draft) {
   if (!draft) return null;
   const now = snapshot(ask);
   const what = Object.keys(PARTS).filter((k) => draft.seen && draft.seen[k] !== now[k]).map((k) => PARTS[k]);
+  if (draft.live) {
+    // Still being written: it is in its boxes below, and nothing was refused.
+    return what.length ? h('div', { class: 'banner warn' }, icon('alert'), h('div', null, h('strong', null, 'This changed while you were answering'),
+      h('span', null, cap(what.join(', ').replace(/, ([^,]*)$/, ' and $1')) + ' changed. What you wrote is still here.'))) : null;
+  }
   const words = [draft.r.note, draft.r.value && draft.r.value.text].filter(Boolean).join(' ');
   return h('div', { class: 'banner warn' }, icon('alert'), h('div', null, h('strong', null, 'This changed while you answered, so nothing was sent'),
     what.length ? h('span', null, cap(what.join(', ').replace(/, ([^,]*)$/, ' and $1')) + ' changed. ') : null,
@@ -404,7 +409,12 @@ export function view(ask, ctx) {
 
   const dock = form ? form.dock : ctx.pending ? null : changeable(ask) ? changeDock(ask, ctx) : ask.kind === 'task' && ask.state === 'answered' && !ask.used ? cancelDock(ask) : null;
   if (form && form.watch) form.watch(body);
-  return { body, dock };
+  // What they have typed and chosen so far, in the form of an answer.
+  const typed = () => {
+    const r = form && form.typed();
+    return r ? { r, seen: snapshot(ask), live: true } : null;
+  };
+  return { body, dock, typed };
 }
 
 const silence = (ask) => (ask.if_unanswered ? 'If you don’t answer: ' + ask.if_unanswered : 'If you don’t answer, ' + shortName(ask) + ' does nothing');
@@ -476,7 +486,7 @@ function approvalForm(ask, ctx) {
   const el = h('section', { class: 'answer-wrap' }, h('form', { class: 'answer', onsubmit: (e) => e.preventDefault() }, ta, nothing, h('div', { class: 'extras' }, open)));
   const dock = h('div', { class: 'dock' }, h('div', { class: 'dock-inner' }, h('div', { class: 'dock-primary' }, btn), secondary(ask, ctx, again && again.outcome === 'declined')));
   paint();
-  return { el, dock, watch };
+  return { el, dock, watch, typed: () => (ta.value.trim() ? { outcome: 'other', note: ta.value } : null) };
 }
 
 // ---- Answering ----
@@ -485,7 +495,7 @@ function approvalForm(ask, ctx) {
 // what a tap will send, over the three ways to not answer yet.
 function answerForm(ask, cur, spec, ctx) {
   const type = KNOWN_TYPES.has(spec.type) ? spec.type : 'unknown';
-  const rule = fromNowOn(ask);
+  const rule = fromNowOn(ask, ctx.draft && ctx.draft.r.always);
   const a2 = ask.assurance === 'A2';
   // What they had written before the Ask changed under them comes first.
   const draft = ctx.draft && ctx.draft.r;
@@ -495,6 +505,10 @@ function answerForm(ask, cur, spec, ctx) {
   // value is the answer in the form the Ask wants; the person's words go apart.
   const send = (btn, value, words) => submit(btn, ask, { outcome: 'answered', value, note: words || (noteBox && !noteBox.hidden && noteBox.value.trim()) || undefined, always: rule.get() }, ctx);
   const sendOwn = (btn, words) => submit(btn, ask, { outcome: 'other', note: words, always: rule.get() }, ctx);
+  // What the form holds at the moment, for when the Ask changes under it.
+  let chosen = () => null;
+  let ownWords = () => '';
+  let words = () => (noteBox && noteOn ? noteBox.value : '');
   const inputs = h('div', { class: 'inputs' });
   const primaries = [];
   // What an answer can carry but rarely does waits behind a small button, so
@@ -567,7 +581,7 @@ function answerForm(ask, cur, spec, ctx) {
       };
       for (const o of opts) {
         const ta = o.text === 'required' ? h('textarea', { rows: 2, placeholder: 'Say what you’d like instead', maxlength: 4000, class: 'opt-text' }) : null;
-        if (ta) texts.set(o.id, ta);
+        if (ta) { texts.set(o.id, ta); if (kept && kept.option === o.id) ta.value = draft.note || ''; }
         const row = h('button', { type: 'button', class: 'option', role: 'radio', onclick: () => { if (sel !== o.id) haptic(); sel = o.id; paint(); if (ta) ta.focus({ preventScroll: true }); } },
           h('span', { class: 'option-text' },
             h('span', { class: 'option-label' }, o.label, o.id === recId ? h('span', { class: 'tag' }, 'Suggested') : null),
@@ -586,6 +600,9 @@ function answerForm(ask, cur, spec, ctx) {
         h('span', { class: 'radio', 'aria-hidden': 'true' }, icon('check')));
       list.append(h('div', { class: 'option-wrap own', dataset: { id: OWN } }, ownRow, h('div', { class: 'option-more' }, own)));
       inputs.append(list, ta0);
+      chosen = () => (sel && sel !== OWN ? { option: sel } : null);
+      ownWords = () => (sel === OWN ? own.value : '');
+      words = () => (texts.has(sel) ? texts.get(sel).value : noteOn ? ta0.value : '');
       paint();
       break;
     }
@@ -606,8 +623,9 @@ function answerForm(ask, cur, spec, ctx) {
       });
       const ta = note();
       inputs.append(h('div', { class: 'options' }, boxes.map((b) => b[1])), ta);
+      chosen = () => ({ options: boxes.filter((x) => x[0].checked).map((x) => x[0].value) });
       primary('Send', (b) => {
-        const v = { options: boxes.filter((x) => x[0].checked).map((x) => x[0].value) };
+        const v = chosen();
         const needs = (spec.options || []).some((o) => o.text === 'required' && v.options.includes(o.id));
         if (needs && !ta.value.trim()) { ta.focus({ preventScroll: true }); toast('Add the text your choice needs.'); return; }
         send(b, v);
@@ -619,6 +637,7 @@ function answerForm(ask, cur, spec, ctx) {
       const ta = h('textarea', { rows: 4, placeholder: spec.placeholder || 'Your answer', maxlength: 4000, required: true, 'aria-label': 'Your answer' });
       if (ownDraft || (rec && rec.text)) ta.value = ownDraft || rec.text;
       inputs.append(ta);
+      if (type === 'unknown') ownWords = () => ta.value; else chosen = () => ({ text: ta.value });
       primary('Send', (b) => {
         if (!ta.value.trim()) { ta.focus({ preventScroll: true }); return; }
         if (type === 'unknown') sendOwn(b, ta.value.trim()); else send(b, { text: ta.value.trim() });
@@ -630,6 +649,7 @@ function answerForm(ask, cur, spec, ctx) {
       if (rec && typeof rec.number === 'number') inp.value = String(rec.number);
       const ta = note();
       inputs.append(inp, ta);
+      chosen = () => (Number.isFinite(inp.valueAsNumber) ? { number: inp.valueAsNumber } : null);
       primary('Send', (b) => {
         const n = inp.valueAsNumber;
         if (!Number.isFinite(n) || !inp.checkValidity()) { inp.reportValidity(); return; }
@@ -645,6 +665,7 @@ function answerForm(ask, cur, spec, ctx) {
       const read = () => (given && inp.value === given ? String(rec.amount) : plainAmount(inp.value, spec.currency));
       const ta = note();
       inputs.append(h('label', { class: 'amount' }, h('span', { class: 'currency' }, spec.currency || ''), inp), ta);
+      chosen = () => { const v = read(); return v ? { amount: v, currency: spec.currency } : null; };
       const btn = primary('Send', (b) => {
         const v = read();
         if (!v) { inp.focus({ preventScroll: true }); toast('Enter an amount like 1250' + MARK + '00'); return; }
@@ -661,6 +682,7 @@ function answerForm(ask, cur, spec, ctx) {
       if (rec && rec.date) inp.value = rec.date;
       const ta = note();
       inputs.append(inp, ta);
+      chosen = () => (inp.value ? { date: inp.value } : null);
       primary('Send', (b) => {
         if (!inp.value) { inp.focus({ preventScroll: true }); return; }
         send(b, { date: inp.value });
@@ -671,6 +693,7 @@ function answerForm(ask, cur, spec, ctx) {
       const { el, read } = schemaForm(spec.schema || {}, rec && rec.fields);
       const ta = note();
       inputs.append(el, ta);
+      chosen = () => ({ fields: read(true) });
       primary('Send', (b) => {
         const fields = read();
         if (fields) send(b, { fields });
@@ -695,6 +718,7 @@ function answerForm(ask, cur, spec, ctx) {
         btn.setLabel(on ? 'Send my answer' : 'I’ve done it');
         if (glyph && !a2) { const g = icon(on ? 'send' : 'check'); glyph.replaceWith(g); glyph = g; }
       });
+      ownWords = () => ta.value;
       if (ownDraft) { ta.value = ownDraft; ta.dispatchEvent(new Event('input')); }
       break;
     }
@@ -736,12 +760,14 @@ function answerForm(ask, cur, spec, ctx) {
       if (on) own.focus({ preventScroll: true });
     };
     inputs.replaceChildren(std, ownWrap);
+    ownWords = () => (ownWrap.hidden ? '' : own.value);
     if (ownDraft) { own.value = ownDraft; queueMicrotask(() => setOwn(true)); }
   }
 
   const canRule = lasts(ask);
   if (canRule) {
     const ruleBtn = extra('From now on', () => { ruleBtn.hidden = true; rule.open(); });
+    ruleBtn.hidden = !!rule.get();
   }
   if (type !== 'choice') paintNote();
   const hasInputs = inputs.childNodes.length > 0;
@@ -756,7 +782,14 @@ function answerForm(ask, cur, spec, ctx) {
     h('div', { class: 'dock-inner' },
       dockPrimary,
       ANSWERABLE_KINDS.includes(ask.kind) || ask.kind === 'task' ? secondary(ask, ctx) : null));
-  return { el, dock };
+  let touched = !!ctx.draft;
+  if (el) for (const e of ['input', 'click']) el.addEventListener(e, () => { touched = true; });
+  const typed = () => {
+    if (!touched) return null;
+    const own = ownWords();
+    return own.trim() ? { outcome: 'other', note: own, always: rule.get() } : { outcome: 'answered', value: chosen(), note: words() || undefined, always: rule.get() };
+  };
+  return { el, dock, typed };
 }
 
 // Can an answer here hold from now on? The agent has to speak 2.0 to take it.
@@ -764,9 +797,10 @@ const lasts = (ask) => !isOld(ask) && ask.mode === 'live';
 
 // The lasting part of an answer, in the person's own words. The box starts
 // empty: nothing is ever suggested as a rule.
-function fromNowOn(ask) {
+function fromNowOn(ask, draft) {
   const ta = h('textarea', { rows: 2, placeholder: 'What should always hold?', maxlength: 1000, 'aria-label': 'From now on' });
-  const el = h('div', { class: 'standing', hidden: true }, h('p', { class: 'desc' }, 'From now on'), ta, h('p', { class: 'desc' }, shortName(ask), ' writes this into its own instructions, and tells you when it has.'));
+  ta.value = draft || '';
+  const el = h('div', { class: 'standing', hidden: !draft }, h('p', { class: 'desc' }, 'From now on'), ta, h('p', { class: 'desc' }, shortName(ask), ' writes this into its own instructions, and tells you when it has.'));
   return {
     el,
     open: () => { el.hidden = false; ta.focus({ preventScroll: true }); },
@@ -887,7 +921,7 @@ function schemaForm(schema, initial) {
       inp = h('input', { type: 'number', inputmode: p.type === 'integer' ? 'numeric' : 'decimal', step: p.type === 'integer' ? '1' : 'any', min: p.minimum ?? undefined, max: p.maximum ?? undefined, value: def ?? undefined });
     } else {
       const t = { email: 'email', uri: 'url', date: 'date', 'date-time': 'datetime-local' }[p.format] || 'text';
-      inp = (p.maxLength || 0) > 200 ? h('textarea', { rows: 3, maxlength: p.maxLength }) : h('input', { type: t, minlength: p.minLength ?? undefined, maxlength: p.maxLength ?? undefined, value: def ?? undefined });
+      inp = (p.maxLength || 0) > 200 ? h('textarea', { rows: 3, maxlength: p.maxLength }, def ?? null) : h('input', { type: t, minlength: p.minLength ?? undefined, maxlength: p.maxLength ?? undefined, value: def ?? undefined });
     }
     if (req.has(name) && p.type !== 'boolean') inp.required = true;
     inputs.push([name, p, inp]);
@@ -896,15 +930,16 @@ function schemaForm(schema, initial) {
       h('span', { class: 'cell-text' }, h('span', null, p.title || name, req.has(name) ? null : h('span', { class: 'optional' }, ' optional')), p.description ? h('span', { class: 'desc' }, p.description) : null),
       inp);
   }));
-  const read = () => {
+  // soFar: as it is at the moment, finished or not.
+  const read = (soFar) => {
     const out = {};
     for (const [name, p, inp] of inputs) {
-      if (!inp.checkValidity()) { inp.reportValidity(); return null; }
+      if (!soFar && !inp.checkValidity()) { inp.reportValidity(); return null; }
       if (p.type === 'boolean') { out[name] = inp.checked; continue; }
       if (inp.value === '') continue;
       if (p.type === 'number' || p.type === 'integer') out[name] = Number(inp.value);
       else if (p.enum && typeof p.enum[0] === 'number') out[name] = Number(inp.value);
-      else if (p.format === 'date-time') out[name] = new Date(inp.value).toISOString();
+      else if (p.format === 'date-time' && !soFar) out[name] = new Date(inp.value).toISOString();
       else out[name] = inp.value;
     }
     return out;

@@ -581,6 +581,8 @@ async function askScreen(id) {
   let isLow = false;
   more.addEventListener('click', async () => { skipped.add(id); advance((await others(isLow))[0]); });
   let reported = null; // what the server was told was opened
+  let form = null; // the last one drawn, with what they typed
+  let asked = null; // the question it answers: a follow-up is another one
   let changing = false;
   let drawn = null; // what the screen shows
   const refresh = async () => {
@@ -616,10 +618,16 @@ async function askScreen(id) {
     }
     if (drawn === key) return;
     drawn = key;
+    // The agent changed it while they were answering: what they typed and
+    // chose goes over to the new one, and so does the box they are typing in.
+    // An answer that was just refused because of a change comes back as draft.
+    const question = (a.follow_up ? a.follow_up.id : '') + '|' + !!draft;
+    const typed = form && sync.isOpen(a) && !pend && question === asked ? form.typed() : null;
+    const at = typed && document.activeElement;
     const v = askView(a, {
       principal: me.principal.id,
       pending: pend,
-      draft,
+      draft: typed || draft,
       changing,
       onChange: () => { changing = true; refresh(); },
       deviceNames,
@@ -639,6 +647,12 @@ async function askScreen(id) {
     holder.replaceChildren(v.body);
     dockSlot.replaceChildren(...(v.dock ? [v.dock] : []));
     navTitle.textContent = agentName(a);
+    form = v;
+    asked = question;
+    if (at && at.tagName === 'TEXTAREA') {
+      const box = [...holder.querySelectorAll('textarea')].find((b) => b.className === at.className && b.value === at.value);
+      if (box) setTimeout(() => { box.focus({ preventScroll: true }); box.setSelectionRange(at.selectionStart, at.selectionEnd); });
+    }
   };
   // The agent's name appears in the bar once the header scrolls under it.
   main.addEventListener('scroll', () => navTitle.classList.toggle('show', main.scrollTop > 56), { passive: true });
