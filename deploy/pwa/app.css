@@ -520,8 +520,8 @@ button.cell.row { width: 100%; font-weight: inherit; border-radius: 0; text-alig
 .cell.action.danger { color: var(--bad); }
 .cell button.small, .cell button.link { flex: none; }
 .optional { color: var(--ink-2); font-size: .8rem; font-weight: 400; }
-/* At the accessibility text sizes a value goes under its label, as in the phone's own Settings. */
-@container (max-width: 15em) {
+/* At the largest text sizes a value goes under its label, as in the phone's own Settings. */
+@container (max-width: 16em) {
   .cell:has(> .value:not(:empty), > select, > input:not([type=checkbox])) { flex-wrap: wrap; row-gap: 2px; }
   .cell:has(> .value:not(:empty), > select, > input:not([type=checkbox])) > .cell-text { flex-basis: calc(100% - 36px); }
   .cell > .value, .cell > select, .cell > input:not([type=checkbox]) { max-width: 100%; text-align: left; }

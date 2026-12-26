@@ -54,7 +54,7 @@ Redesigned from scratch on 2026-12-23, at the owner's request. The idea is the m
 - **What an answer rarely needs waits behind a small button:** a note, your own words,
   what should hold from now on. Each opens its box in place.
 - **One button at the thumb always says what a tap will send** ("Restart now", "Approve with
-  Face ID"). The suggested answer is already selected, so agreeing is one tap. Ask back,
+  Face ID", "Send R 18 500,00"). The suggested answer is already selected, so agreeing is one tap. Ask back,
   Later and Decline sit under it and open bottom sheets.
 - **The keyboard never hides what you type.** An Ask is exactly as tall as what can be seen, so
   its text scrolls between the bar and the send button; the box in use comes into view by itself.
@@ -63,9 +63,10 @@ Redesigned from scratch on 2026-12-23, at the owner's request. The idea is the m
 - **On a wide screen** (900 points and up: an iPad on its side, a Mac) the list stays beside the Ask.
 - **It behaves like an app.** Screens push and pop, the next Ask rises, lists cross-fade (View
   Transitions), sheets slide up, follow a finger down to close and stay above the keyboard, the
-  text follows the size set in iOS (Dynamic Type), nothing selects, zooms or flashes on a tap, a
+  text follows the size set in iOS (Dynamic Type; at the largest sizes a value moves under its label, and
+  headings and bars stop growing before a word breaks), nothing selects, zooms or flashes on a tap, a
   text field shows its caret and no web focus ring on a touch screen, small text has a contrast
-  of 4.5:1 or better, amounts read the way the phone writes money and never break across a line,
+  of 4.5:1 or better, amounts read and are typed the way the phone writes money (a comma or a point) and never break across a line,
   a sheet brings up the keyboard only when it needs text, switches and answers tick the Taptic
   Engine where Safari allows it, on a phone held sideways the answer bar folds into one row, and
   all of it follows light and dark mode, Increase Contrast and Reduce Motion (the wave stands still).
@@ -129,5 +130,5 @@ The end-to-end test signs in twice with virtual passkeys, has an agent ask a que
 A2 approval, an alert, a TEST amount, a form and a request, answers each (the approval with a
 passkey signature the server verifies), answers offline and checks the outbox delivers once,
 and approves a second device from the first. `tools/pwa-e2e/withdraw.mjs` (on a fresh database, with `CHANNEL=chromium` for notifications) checks that a withdrawn Ask leaves the inbox and that the `closed` push replaces its notification with one that stays showing (Safari revokes a subscription after pushes that end with none) for some seconds while the app is open, or until it opens. `tools/pwa-e2e/resume.mjs` (on a fresh database, outside quiet hours) checks that coming back on screen syncs afresh even when a long-poll hangs. `tools/pwa-e2e/lost-push.mjs` (on a fresh database, `CHANNEL=chromium`) checks that a lost push subscription is noticed on launch and turned back on with one tap. `tools/pwa-e2e/flow.mjs` (on a fresh database) checks the way from one Ask to the next, that nothing is cut off on the smallest iPhone at a large text size, and the wide layout. `tools/pwa-e2e/typing.mjs` (on a fresh database) checks with a simulated iPhone keyboard that the box and the send button stay in view and nothing jumps. `tools/pwa-e2e/history.mjs` (on a fresh database) checks that an Ask you
-answered shows in History at once, before its agent resolves it. `tools/pwa-e2e/approval-params.mjs` checks that an approval shows its parameters exactly as signed (nesting, dots, case, empty objects, bidi overrides). `tools/pwa-e2e/passkey-signin.mjs` (on a fresh database) checks that a passkey alone signs in: after signing out, without a tap when the session ended by itself, and with a clear message when the passkey was revoked. `tools/pwa-e2e/money.mjs` checks that an amount keeps every decimal the agent gave. `tools/pwa-e2e/hilp2.mjs` (on a fresh database) checks what HILP 2.0 added, with an agent that uses `ops/tools/wavio.py`: an approval that works only once it was read, a change sent back, one use, “From now on”, an Ask that changed while it was answered, Later, and tasks. Web Push delivery itself needs a real browser
+answered shows in History at once, before its agent resolves it. `tools/pwa-e2e/approval-params.mjs` checks that an approval shows its parameters exactly as signed (nesting, dots, case, empty objects, bidi overrides). `tools/pwa-e2e/passkey-signin.mjs` (on a fresh database) checks that a passkey alone signs in: after signing out, without a tap when the session ended by itself, and with a clear message when the passkey was revoked. `tools/pwa-e2e/answers.mjs` (on a fresh database) checks that an amount typed with a comma or a point is sent as meant, and that dates and forms read in words. `tools/pwa-e2e/money.mjs` checks that an amount keeps every decimal the agent gave. `tools/pwa-e2e/hilp2.mjs` (on a fresh database) checks what HILP 2.0 added, with an agent that uses `ops/tools/wavio.py`: an approval that works only once it was read, a change sent back, one use, “From now on”, an Ask that changed while it was answered, Later, and tasks. Web Push delivery itself needs a real browser
 and push service, and has not been tested on a phone yet.

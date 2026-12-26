@@ -1,19 +1,27 @@
 {
- "id": "2026-12-26",
+ "id": "2026-12-26-ui",
  "date": "2026-12-26",
  "title": "What’s new",
  "items": [
   {
-   "title": "Notifications come through overnight",
-   "detail": "An iPhone or iPad that was asleep could hold back Wavio’s notifications until you opened the app. They are now sent as time-sensitive, so they arrive straight away (quiet hours still hold them until morning)."
+   "title": "Amounts with cents are sent as you type them",
+   "detail": "An amount typed with a comma, like 19250,50, was read as 1925050. A comma or a point now both work, and the button shows the amount before you send it."
   },
   {
-   "title": "The inbox is current when you open it",
-   "detail": "Coming back to Wavio could show an empty or old inbox until you refreshed. It now checks with your server every time it comes back on screen."
+   "title": "Dates and forms read in plain words",
+   "detail": "Your answers now say “01 Feb 2027” and “Hotel: Saxon” instead of raw codes."
   },
   {
-   "title": "Taken-back questions clear themselves",
-   "detail": "When an assistant withdraws a question while Wavio is open, its notification now goes away by itself after a few seconds."
+   "title": "Large text fits",
+   "detail": "With a large text size, words no longer break in two, the buttons show all of their text, and settings show their full values."
+  },
+  {
+   "title": "Choices stand out again",
+   "detail": "When you can pick more than one answer, each choice has its own background again."
+  },
+  {
+   "title": "Settings pages keep their name in view",
+   "detail": "When you scroll a settings page, its name moves to the top of the screen, as in the iPhone’s own Settings."
   }
  ]
 }
