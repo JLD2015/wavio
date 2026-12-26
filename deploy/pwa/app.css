@@ -337,7 +337,7 @@ details.original .facts { padding: 6px 0 8px; }
 /* Answering: the chosen one turns to ink, and carries the dot. */
 .answer, .inputs, .std-answer, .own-answer, .options { display: flex; flex-direction: column; gap: 10px; }
 .options { gap: 8px; }
-.option-wrap, .check-option { background: var(--fill); border-radius: 22px; transition: background-color .2s, color .2s; }
+.option-wrap, .option.check-option { background: var(--fill); border-radius: 22px; transition: background-color .2s, color .2s; }
 .option {
   display: flex; align-items: center; gap: 14px; width: 100%; min-height: 62px; padding: 13px 18px; text-align: left;
   background: none; color: inherit; border-radius: 22px; font-weight: 400; justify-content: flex-start; cursor: pointer;
@@ -552,7 +552,7 @@ button.cell.row { width: 100%; font-weight: inherit; border-radius: 0; text-alig
 @media (hover: hover) {
   .card:not(.hero):hover .card-title, .tabs a:hover, button.quiet:hover { color: var(--accent); }
   .tabs a.on:hover { color: var(--bg); }
-  .option-wrap:not(.on):hover, .check-option:hover, .back:hover, .menu-row:hover { background: var(--fill-2); }
+  .option-wrap:not(.on):hover, .option.check-option:hover, .back:hover, .menu-row:hover { background: var(--fill-2); }
 }
 
 /* ---- Moving between screens ---- */
