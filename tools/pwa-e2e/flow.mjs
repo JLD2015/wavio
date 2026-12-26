@@ -81,7 +81,7 @@ const wideAsk = await putAsk({ kind: 'approval', topic: 'accounting/payments', t
   action: { type: 'bank.payment', params: { from: 'Fernhill Main 0042', to: 'Northgrid Energy', reference: 'INV-2026-11-0931-WITH-A-LONG-TAIL' } } });
 await page.setViewportSize({ width: 320, height: 568 });
 for (const size of ['17px', '28px']) {
-  for (const to of ['#/', '#/history', '#/ask/' + wideAsk.id, '#/settings', '#/settings/notifications', '#/settings/devices', '#/settings/agents']) {
+  for (const to of ['#/', '#/history', '#/ask/' + wideAsk.id, '#/settings', '#/settings/notifications', '#/settings/devices', '#/settings/agents', '#/settings/about']) {
     await page.evaluate(([h, s]) => { document.documentElement.style.fontSize = s; location.hash = h; }, [to, size]);
     await page.waitForTimeout(450);
     const out = await page.evaluate(() => [...document.querySelectorAll('#app h1, #app button, #app .cell, #app .card, #app td, #app .tabs a')]
@@ -89,9 +89,19 @@ for (const size of ['17px', '28px']) {
       .filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => e.className + ':' + e.textContent.slice(0, 30)));
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}small-${size}-${to.replace(/\W+/g, '_').slice(0, 14)}.png` });
     check(`320 points, ${size} text, ${to.slice(0, 16)}: nothing cut off ${out.join(' | ')}`, out.length === 0);
+    // The button says all it sends, a value shows in full, and no single word breaks in two.
+    const cut = await page.evaluate(() => [...document.querySelectorAll('.btn-label, .value, h1, .cell-text > span:first-child')].filter((e) => {
+      const r = document.createRange();
+      r.selectNodeContents(e);
+      return e.offsetParent && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || e.scrollHeight > e.clientHeight + 6 && e.matches('.btn-label') || (!/\s/.test(e.textContent) && new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size > 1));
+    }).map((e) => e.textContent.slice(0, 30)));
+    check(`320 points, ${size} text, ${to.slice(0, 16)}: every label whole ${cut.join(' | ')}`, cut.length === 0);
   }
 }
-await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+await page.evaluate(() => { document.documentElement.style.fontSize = ''; location.hash = '#/settings/notifications'; });
+await page.waitForSelector('form.delivery');
+const barTitle = (y) => page.evaluate(async (to) => { window.scrollTo(0, to); await new Promise((r) => setTimeout(r, 400)); const t = document.querySelector('.nav-title'); return t.textContent + getComputedStyle(t).opacity; }, y);
+check('a setting’s name moves into the bar when its title scrolls away, and back', (await barTitle(300)) === 'Notifications1' && (await barTitle(0)) === 'Notifications0');
 
 // A wide screen: the list and the Ask side by side.
 await page.setViewportSize({ width: 1180, height: 820 });
