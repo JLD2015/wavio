@@ -1,8 +1,28 @@
 {
- "id": "2026-12-26-ui",
- "date": "2026-12-26",
+ "id": "2026-12-27-audit",
+ "date": "2026-12-27",
  "title": "What’s new",
  "items": [
+  {
+   "title": "Urgent reminders stop once you open the Ask",
+   "detail": "An urgent Ask that asked you something more, or that you had put off, kept alerting you after you opened it."
+  },
+  {
+   "title": "What you typed stays when an Ask changes",
+   "detail": "If an agent changes its question while you are answering, your words and choices are still there, and Wavio says what changed."
+  },
+  {
+   "title": "Unsent answers survive signing out",
+   "detail": "An answer that could not be sent yet now waits on the device and goes out when you sign in again."
+  },
+  {
+   "title": "No more “No longer needed” at night",
+   "detail": "When an agent withdraws something during your quiet hours, that notification now waits until they end."
+  },
+  {
+   "title": "Signing out clears older answers from the screen",
+   "detail": "Answers opened with “Load older” could still show in Done until Wavio was closed."
+  },
   {
    "title": "Amounts with cents are sent as you type them",
    "detail": "An amount typed with a comma, like 19250,50, was read as 1925050. A comma or a point now both work, and the button shows the amount before you send it."
