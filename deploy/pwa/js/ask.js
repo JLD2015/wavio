@@ -145,15 +145,29 @@ function plainAmount(typed, currency) {
   return whole.replace(/[.,]/g, '') + (end ? '.' + end : '');
 }
 
+// "2027-02-01" as the phone writes a date ("01 Feb 2027").
+function day(iso) {
+  const d = new Date(iso + 'T00:00');
+  return isNaN(d) ? String(iso) : d.toLocaleDateString(undefined, { dateStyle: 'medium' });
+}
+
+// One field of a form in the words the form used ("Hotel: Saxon").
+function fieldInWords(p, name, x) {
+  const said = typeof x === 'boolean' ? (x ? 'Yes' : 'No')
+    : p.enum && p.enumNames ? p.enumNames[p.enum.indexOf(x)] ?? x
+      : p.format === 'date' ? day(x) : p.format === 'date-time' ? when(x) : x;
+  return (p.title || name) + ': ' + said;
+}
+
 function describeMain(spec, v) {
   if (v.option) return optionLabel(spec, v.option);
   if (v.options) return v.options.map((o) => optionLabel(spec, o)).join(', ') || 'None';
   if ('confirm' in v) return v.confirm ? 'Yes' : 'No';
   if (v.amount) return money(v);
   if ('number' in v) return String(v.number);
-  if (v.date) return v.date;
+  if (v.date) return day(v.date);
   if (v.done) return 'Done';
-  if (v.fields) return Object.entries(v.fields).map(([k, x]) => k + ': ' + x).join(', ');
+  if (v.fields) return Object.entries(v.fields).map(([k, x]) => fieldInWords(((spec.schema || {}).properties || {})[k] || {}, k, x)).join(', ');
   if (v.until) return 'Until ' + when(v.until);
   return null;
 }
