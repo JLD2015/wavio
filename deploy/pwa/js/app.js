@@ -853,7 +853,7 @@ function agentsSection(agents) {
   return group(null, agents.map((a) => h('button', { type: 'button', class: 'cell row', onclick: () => open(a) },
     face({ agent_info: a }),
     h('span', { class: 'cell-text' }, h('span', null, name(a)),
-      h('span', { class: 'desc clip' }, a.enabled === false ? 'Disabled by the operator' : !a.allowed ? 'Can’t ask you' : [a.last_seen ? 'Seen ' + relative(a.last_seen) : 'Not seen yet', a.may_interrupt ? 'can interrupt' : null].filter(Boolean).join(' · '))),
+      h('span', { class: 'desc' }, a.enabled === false ? 'Disabled by the operator' : !a.allowed ? 'Can’t ask you' : [a.last_seen ? 'Seen ' + relative(a.last_seen) : 'Not seen yet', a.may_interrupt ? 'can interrupt' : null].filter(Boolean).join(' · '))),
     icon('chevron', 'go-in'))));
 }
 
