@@ -56,8 +56,24 @@ export const outbox = {
   clear: () => tx('outbox', 'readwrite', (s) => { s.clear(); }),
 };
 
-export async function wipe() {
-  await tx('kv', 'readwrite', (s) => { s.clear(); });
+// Clears what the app keeps about the person who signs out. Answers of theirs
+// that were not sent yet are set aside under their address, where nothing
+// shows or sends them until that person signs in here again: restore.
+const LEFT = 'left:';
+
+export async function wipe(principal) {
+  const left = principal ? await outbox.all() : [];
+  await tx('kv', 'readwrite', async (s) => {
+    for (const k of await req2p(s.getAllKeys())) if (!String(k).startsWith(LEFT)) s.delete(k);
+    if (left.length) s.put(left, LEFT + principal);
+  });
   await asks.clear();
   await outbox.clear();
+}
+
+export async function restore(principal) {
+  const left = await kv.get(LEFT + principal);
+  if (!left) return;
+  for (const e of left) await outbox.put(e);
+  await kv.del(LEFT + principal);
 }
