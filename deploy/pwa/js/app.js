@@ -67,8 +67,12 @@ sync.events.addEventListener('outbox', () => rerender());
 sync.events.addEventListener('status', (e) => { online = e.detail.online; statusText = e.detail.error || ''; renderStatus(); });
 document.addEventListener('visibilitychange', () => {
   if (!me || me.device.status !== 'verified') return;
-  if (document.visibilityState === 'visible') { sync.start(); rerender(); whatsNew.check(); } else sync.stop();
+  // Back on screen: always a fresh sync. iOS may suspend the app without the
+  // page ever being told it was hidden, leaving the old long-poll hanging.
+  if (document.visibilityState === 'visible') { sync.restart(); rerender(); whatsNew.check(); } else sync.stop();
 });
+// Restored from the back-forward cache, or the window comes back to the front.
+window.addEventListener('pageshow', (e) => { if (e.persisted && me && me.device.status === 'verified') sync.restart(); });
 window.addEventListener('hashchange', () => route());
 
 // iOS only shows :active styles when a touch listener exists.

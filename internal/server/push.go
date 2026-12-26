@@ -168,7 +168,7 @@ func (s *Server) sendWebPush(ctx context.Context, p pusher, j pushJob, count int
 		}
 	}
 	body, _ := json.Marshal(msg)
-	urgency := map[string]string{"low": "low", "normal": "normal", "critical": "high"}[j.urgency]
+	urgency := webPushUrgency(j)
 	host := ""
 	if u, perr := url.Parse(p.URL); perr == nil {
 		host = u.Host // the push service, never the subscription's secret path
@@ -210,6 +210,18 @@ func (s *Server) receipt(ctx context.Context, device string, j pushJob) (string,
 	_, err := s.db.ExecContext(ctx, `INSERT INTO receipts (hash, device, ask, marks_ask, created_at) VALUES (?,?,?,?,?)`,
 		ids.Hash(tok), device, j.ask, j.event == "ask" || j.event == "reminder", ts(s.now()))
 	return tok, err
+}
+
+// webPushUrgency is the push service's Urgency header (RFC 8030 5.3). A push
+// that shows the person something waiting goes "high": Apple holds "normal"
+// pushes back to save power, so a sleeping iPhone or iPad showed a night's
+// Asks only when Wavio was opened (2026-12-26). Low Asks, and pushes that only
+// tidy up (closed), may wait.
+func webPushUrgency(j pushJob) string {
+	if j.event == "closed" || j.urgency == "low" {
+		return "low"
+	}
+	return "high"
 }
 
 // preview is what a notification may show about an Ask, when the person
@@ -274,7 +286,7 @@ func (s *Server) sendUnifiedPush(ctx context.Context, p pusher, j pushJob, count
 	req, _ := http.NewRequestWithContext(ctx, "POST", p.URL, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("TTL", "86400")
-	req.Header.Set("Urgency", map[string]string{"low": "low", "normal": "normal", "critical": "high"}[j.urgency])
+	req.Header.Set("Urgency", webPushUrgency(j))
 	resp, err := s.http.Do(req)
 	if err != nil {
 		s.log.Warn("unifiedpush", "err", err)

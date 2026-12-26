@@ -94,3 +94,16 @@ func TestWithdrawClosesNotification(t *testing.T) {
 		t.Fatalf("second withdraw %d", code)
 	}
 }
+
+// A push that shows the person something waiting must not be held back by the
+// push service: Apple delays "normal" ones until the device wakes.
+func TestWebPushUrgency(t *testing.T) {
+	for _, c := range []struct{ event, urgency, want string }{
+		{"ask", "normal", "high"}, {"ask", "critical", "high"}, {"ask", "low", "low"},
+		{"reminder", "normal", "high"}, {"unused", "normal", "high"}, {"closed", "normal", "low"},
+	} {
+		if got := webPushUrgency(pushJob{event: c.event, urgency: c.urgency}); got != c.want {
+			t.Errorf("%s/%s: %s, want %s", c.event, c.urgency, got, c.want)
+		}
+	}
+}

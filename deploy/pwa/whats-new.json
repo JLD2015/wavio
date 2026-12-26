@@ -1,23 +1,19 @@
 {
- "id": "2026-12-24-hilp-2",
- "date": "2026-12-24",
+ "id": "2026-12-26",
+ "date": "2026-12-26",
  "title": "What’s new",
  "items": [
   {
-   "title": "Every approval is signed",
-   "detail": "Wavio draws the Approve button itself, and it works once you have seen every line you approve. Write what should be different and it goes back as a change, with nothing approved. You can change your mind until the agent uses your answer."
+   "title": "Notifications come through overnight",
+   "detail": "An iPhone or iPad that was asleep could hold back Wavio’s notifications until you opened the app. They are now sent as time-sensitive, so they arrive straight away (quiet hours still hold them until morning)."
   },
   {
-   "title": "“From now on” goes to the agent",
-   "detail": "It replaces standing rules. The agent writes what you said into its own instructions and tells you when it has."
+   "title": "The inbox is current when you open it",
+   "detail": "Coming back to Wavio could show an empty or old inbox until you refreshed. It now checks with your server every time it comes back on screen."
   },
   {
-   "title": "Later means later",
-   "detail": "What you put off moves to its own group and comes back when you said."
-  },
-  {
-   "title": "You choose who may interrupt",
-   "detail": "Under Settings, Agents, you decide which agents’ urgent alerts come through quiet hours."
+   "title": "Taken-back questions clear themselves",
+   "detail": "When an assistant withdraws a question while Wavio is open, its notification now goes away by itself after a few seconds."
   }
  ]
 }
