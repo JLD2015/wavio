@@ -130,6 +130,21 @@ function money({ amount, currency }) {
   }
 }
 
+// What was typed as an amount, as the protocol's plain number, or null. The
+// phone's keypad types the region's own decimal mark ("18500,50" in South
+// Africa), so either mark counts. Three digits after it are thousands
+// ("1,250"), unless the currency has three decimals.
+const MARK = new Intl.NumberFormat().formatToParts(0.5).find((p) => p.type === 'decimal').value;
+function plainAmount(typed, currency) {
+  const t = typed.replace(/[\s'’]/g, '');
+  let decimals = 2;
+  try { decimals = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits; } catch { /* not a currency code */ }
+  const thousands = /^[1-9]\d{0,2}(,\d{3})+$|^[1-9]\d{0,2}(\.\d{3})+$/.test(t) && (decimals < 3 || t.split(/[.,]/).length > 2);
+  const [, whole, end] = thousands ? [, t, ''] : /^(.*?)(?:[.,](\d*))?$/.exec(t);
+  if (!/^\d+$|^\d{1,3}(,\d{3})+$|^\d{1,3}(\.\d{3})+$/.test(whole) || (end || '').length > 4) return null;
+  return whole.replace(/[.,]/g, '') + (end ? '.' + end : '');
+}
+
 function describeMain(spec, v) {
   if (v.option) return optionLabel(spec, v.option);
   if (v.options) return v.options.map((o) => optionLabel(spec, o)).join(', ') || 'None';
@@ -609,15 +624,22 @@ function answerForm(ask, cur, spec, ctx) {
       break;
     }
     case 'amount': {
-      const inp = h('input', { type: 'text', class: 'hero-input', inputmode: 'decimal', placeholder: '0.00', pattern: '^\\d+(\\.\\d{1,4})?$', 'aria-label': 'Amount in ' + (spec.currency || '') });
-      if (rec && rec.amount) inp.value = String(rec.amount);
+      const inp = h('input', { type: 'text', class: 'hero-input', inputmode: 'decimal', placeholder: '0' + MARK + '00', 'aria-label': 'Amount in ' + (spec.currency || '') });
+      if (rec && rec.amount) inp.value = String(rec.amount).replace('.', MARK);
+      const given = inp.value;
+      // An amount left as it was suggested goes back exactly as the agent wrote it.
+      const read = () => (given && inp.value === given ? String(rec.amount) : plainAmount(inp.value, spec.currency));
       const ta = note();
       inputs.append(h('label', { class: 'amount' }, h('span', { class: 'currency' }, spec.currency || ''), inp), ta);
-      primary('Send', (b) => {
-        const v = inp.value.replace(/[\s,]/g, '');
-        if (!/^\d+(\.\d{1,4})?$/.test(v)) { inp.focus({ preventScroll: true }); toast('Enter an amount like 1250.00'); return; }
+      const btn = primary('Send', (b) => {
+        const v = read();
+        if (!v) { inp.focus({ preventScroll: true }); toast('Enter an amount like 1250' + MARK + '00'); return; }
         send(b, { amount: v, currency: spec.currency });
       }, { glyph: 'send' });
+      // The button says the amount as it was understood, before it is sent.
+      const paint = () => { const v = read(); btn.setLabel(v ? 'Send ' + money({ amount: v, currency: spec.currency }) : 'Send'); };
+      inp.addEventListener('input', paint);
+      paint();
       break;
     }
     case 'date': {
