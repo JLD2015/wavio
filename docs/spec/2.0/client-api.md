@@ -595,6 +595,10 @@ timing. The service worker receives:
   `renotify: true` for `ask` and `reminder`, or the replacement makes no sound.
 - **Private Asks:** without `title` when the Ask is an approval or has a `sensitive` fact. The
   same goes for its follow-ups.
+- **Urgency** (RFC 8030): `high` for every push that shows something waiting (`ask`,
+  `reminder`, `unused`, `rule_not_kept`) unless the Ask's urgency is `low`; `low` for those and
+  for `closed`. Push services hold `normal` pushes back to save power: Apple's showed a
+  sleeping device's Asks only when the app was opened.
 - A push that fails is tried 3 more times. A person with no device to push to is a warning in
   the server's log.
 - A simple answer (`choice`, `done`, `none`) may be a button on the notification. It sends

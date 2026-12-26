@@ -77,7 +77,7 @@ export function start() {
     await flushOutbox().catch(() => {});
     while (!ctrl.signal.aborted) {
       try {
-        await syncOnce(30, ctrl.signal);
+        await poll(ctrl.signal);
         emit('status', { online: true });
         backoff = 2000;
         await flushOutbox();
@@ -93,6 +93,26 @@ export function start() {
     }
     if (loop && loop.ctrl === ctrl) loop = null; // a restart has its own by now
   })();
+}
+
+// One long-poll, given up if it outlives the server's 30 seconds by far: a
+// request that was open when iOS suspended the app can hang on a dead
+// connection when it comes back, and the inbox then stays as it was, empty
+// or stale, until the app is reloaded.
+async function poll(signal) {
+  const mine = new AbortController();
+  const end = () => mine.abort();
+  signal.addEventListener('abort', end);
+  const timer = setTimeout(end, 45000);
+  try {
+    await syncOnce(30, mine.signal);
+  } catch (e) {
+    if (mine.signal.aborted && !signal.aborted) throw new Error('The server took too long to answer');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', end);
+  }
 }
 
 export function stop() {
