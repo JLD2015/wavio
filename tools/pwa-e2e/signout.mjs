@@ -40,13 +40,22 @@ await page.route('**/responses/**', (r) => r.abort());
 await page.fill('.answer textarea', 'Until March');
 await page.click(primary);
 await page.waitForSelector('.celebrate-title:has-text("Not sent yet")');
+await page.goto(APP + '#/history');
+await page.click('button:has-text("Load older")');
+await page.waitForSelector(`a[data-ask="${old.id}"]`);
 await signOut();
 await page.unroute('**/responses/**');
 check('the answer did not go out', !(await state(q.id)).response);
 const kept = await page.evaluate(() => new Promise((done) => { const r = indexedDB.open('hilp', 1); r.onsuccess = () => { const s = r.result.transaction(['asks', 'outbox']); const n = {}; for (const k of ['asks', 'outbox']) s.objectStore(k).count().onsuccess = (e) => { n[k] = e.target.result; }; s.oncomplete = () => { r.result.close(); done(n); }; }; }));
 check('no Ask and no answer is in use while signed out', kept.asks === 0 && kept.outbox === 0, kept);
 
+// Someone signs in on the same page: what was loaded before is not theirs.
+await page.route('**/client/v1/sync**', (r) => r.abort());
 await signIn();
+await page.goto(APP + '#/history');
+await page.waitForTimeout(600);
+check('what was loaded before signing out is off the screen', await page.locator(`a[data-ask="${old.id}"]`).count() === 0);
+await page.unroute('**/client/v1/sync**');
 await page.reload();
 let a;
 for (let i = 0; i < 60; i++) { a = await state(q.id); if (a.state === 'answered') break; await page.waitForTimeout(150); }

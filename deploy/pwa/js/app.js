@@ -321,6 +321,7 @@ function signInScreen(error) {
   trail = [];
   current = null;
   page = null;
+  Object.assign(older, { asks: [], before: null, all: false });
   const st = push.status();
   // A setup link ends at /app/?address=…: a new account, with no passkey yet.
   const hint = new URLSearchParams(location.search).get('address');
@@ -645,7 +646,7 @@ async function askScreen(id) {
 
 const DONE = new Set(['answered', 'resolved', 'expired', 'withdrawn']);
 
-const older = { asks: [], before: null, all: false }; // loaded past the 7 days the app keeps
+const older = { asks: [], before: null, all: false }; // loaded past the 7 days the app keeps, until they sign out
 
 function doneList(selected) {
   const list = h('div', { class: 'lists' });
