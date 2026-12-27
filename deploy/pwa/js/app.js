@@ -321,6 +321,7 @@ function signInScreen(error) {
   trail = [];
   current = null;
   page = null;
+  Object.assign(older, { asks: [], before: null, all: false });
   const st = push.status();
   // A setup link ends at /app/?address=…: a new account, with no passkey yet.
   const hint = new URLSearchParams(location.search).get('address');
@@ -579,7 +580,9 @@ async function askScreen(id) {
   cameUp = false;
   let isLow = false;
   more.addEventListener('click', async () => { skipped.add(id); advance((await others(isLow))[0]); });
-  let seenSent = false;
+  let reported = null; // what the server was told was opened
+  let form = null; // the last one drawn, with what they typed
+  let asked = null; // the question it answers: a follow-up is another one
   let changing = false;
   let drawn = null; // what the screen shows
   const refresh = async () => {
@@ -605,12 +608,26 @@ async function askScreen(id) {
     // very screen, or as shown on a phone, is no change.
     const { version, updated, released_at, shown_at, reminders, log, state, ...shown } = a;
     const key = JSON.stringify(shown) + '|' + (state === 'seen' ? 'delivered' : state) + '|' + (pend || '') + '|' + changing + '|' + !!draft;
+    // Opening a critical one is what stops it from coming back every few
+    // minutes, each time it starts again: when it asks something more, is
+    // raised to critical, or is back after "Later".
+    const opened = a.urgency === 'critical' && sync.isOpen(a) ? [a.revision, a.deferred_until].join() : a.state === 'delivered' ? 'new' : null;
+    if (opened && opened !== reported) {
+      reported = opened;
+      api.call('POST', '/asks/' + encodeURIComponent(id) + '/seen').catch(() => { if (reported === opened) reported = null; });
+    }
     if (drawn === key) return;
     drawn = key;
+    // The agent changed it while they were answering: what they typed and
+    // chose goes over to the new one, and so does the box they are typing in.
+    // An answer that was just refused because of a change comes back as draft.
+    const question = (a.follow_up ? a.follow_up.id : '') + '|' + !!draft;
+    const typed = form && sync.isOpen(a) && !pend && question === asked ? form.typed() : null;
+    const at = typed && document.activeElement;
     const v = askView(a, {
       principal: me.principal.id,
       pending: pend,
-      draft,
+      draft: typed || draft,
       changing,
       onChange: () => { changing = true; refresh(); },
       deviceNames,
@@ -630,9 +647,11 @@ async function askScreen(id) {
     holder.replaceChildren(v.body);
     dockSlot.replaceChildren(...(v.dock ? [v.dock] : []));
     navTitle.textContent = agentName(a);
-    if (!seenSent && a.state === 'delivered') {
-      seenSent = true;
-      api.call('POST', '/asks/' + encodeURIComponent(id) + '/seen').catch(() => {});
+    form = v;
+    asked = question;
+    if (at && at.tagName === 'TEXTAREA') {
+      const box = [...holder.querySelectorAll('textarea')].find((b) => b.className === at.className && b.value === at.value);
+      if (box) setTimeout(() => { box.focus({ preventScroll: true }); box.setSelectionRange(at.selectionStart, at.selectionEnd); });
     }
   };
   // The agent's name appears in the bar once the header scrolls under it.
@@ -645,7 +664,7 @@ async function askScreen(id) {
 
 const DONE = new Set(['answered', 'resolved', 'expired', 'withdrawn']);
 
-const older = { asks: [], before: null, all: false }; // loaded past the 7 days the app keeps
+const older = { asks: [], before: null, all: false }; // loaded past the 7 days the app keeps, until they sign out
 
 function doneList(selected) {
   const list = h('div', { class: 'lists' });

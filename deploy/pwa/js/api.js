@@ -1,6 +1,6 @@
 // The Client API: discovery, OAuth 2.1 sign-in with PKCE, tokens, requests.
 // Used by the page and by the service worker, so no DOM here.
-import { kv, asks, wipe } from './db.js';
+import { kv, asks, wipe, restore } from './db.js';
 import { b64url, sha256, randomB64url } from './enc.js';
 
 export const VERSION = '2.0-draft';
@@ -94,7 +94,7 @@ export async function finishSignIn(params) {
     client_id: CLIENT_ID,
     code_verifier: pkce.verifier,
   });
-  await kv.set('identity', { device_id: tok.device_id, principal: tok.principal });
+  await become(tok);
   return tok;
 }
 
@@ -121,8 +121,20 @@ export async function passkeySignIn(assertion) {
     assertion: JSON.stringify(assertion),
     ...(id ? { device_id: id.device_id } : {}),
   });
-  await kv.set('identity', { device_id: tok.device_id, principal: tok.principal });
+  await become(tok);
   return tok;
+}
+
+// Someone signed in. After a session that ended by itself, what the app kept is
+// still here: it stays for the same person, and never shows to another.
+async function become(tok) {
+  const before = await kv.get('identity');
+  if (before && before.principal !== tok.principal) {
+    await wipe(before.principal);
+    await kv.set('tokens', { access: tok.access, refresh: tok.refresh, expires_at: tok.expires_at });
+  }
+  await kv.set('identity', { device_id: tok.device_id, principal: tok.principal });
+  await restore(tok.principal);
 }
 
 async function tokenRequest(cfg, form) {
@@ -216,5 +228,5 @@ export const get = (p, o) => call('GET', p, undefined, o).then((r) => r.data);
 export async function signOut() {
   const id = await kv.get('identity');
   try { if (id) await call('DELETE', '/devices/' + encodeURIComponent(id.device_id) + '?keep_passkeys=true'); } catch { /* signed out locally anyway */ }
-  await wipe();
+  await wipe(id && id.principal);
 }

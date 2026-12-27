@@ -369,13 +369,24 @@ func (t *txn) syncPush(principal string) {
 // is no longer needed (withdrawn by its agent, or expired), so the app can
 // take its notification off the lock screen without being opened. Asks that
 // were never released to the apps (held for quiet hours) had no
-// notification, so they need only a sync.
-func (t *txn) closedPush(a *askRow, prev string) {
+// notification, so they need only a sync. In quiet hours, when agents tidy
+// up, the push waits until they end; an open app hears of it at once.
+func (t *txn) closedPush(a *askRow, prev string) error {
 	if a.MergedInto == "" && model.Answerable(prev) {
-		t.pushes = append(t.pushes, pushJob{principal: a.Principal, event: "closed", ask: a.ID, urgency: "low"})
-		return
+		st, err := t.settings(a.Principal)
+		if err != nil {
+			return err
+		}
+		if !st.Quiet(t.now) {
+			t.pushes = append(t.pushes, pushJob{principal: a.Principal, event: "closed", ask: a.ID, urgency: "low"})
+			return nil
+		}
+		if err := t.later(a, "closed"); err != nil {
+			return err
+		}
 	}
 	t.syncPush(a.Principal)
+	return nil
 }
 
 // secondaries are Asks merged into a by deduplication.
@@ -470,7 +481,7 @@ func (t *txn) expire(a *askRow) error {
 		if err := t.promote(a); err != nil {
 			return err
 		}
-		t.closedPush(a, prev)
+		return t.closedPush(a, prev)
 	}
 	return nil
 }
@@ -581,7 +592,9 @@ func (s *Server) Tick(ctx context.Context) error {
 			}
 			if ev != "ask" || (model.Answerable(a.State) && a.DeferredUntil == nil) {
 				urgency := a.Urgency
-				if ev != "ask" {
+				if ev == "closed" {
+					urgency = "low"
+				} else if ev != "ask" {
 					urgency = "normal"
 				}
 				t.pushes = append(t.pushes, pushJob{principal: a.Principal, event: ev, ask: a.ID, urgency: urgency})

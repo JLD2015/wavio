@@ -376,7 +376,9 @@ func (s *Server) agentPostEvent(w http.ResponseWriter, r *http.Request, ag *agen
 					return err
 				}
 			}
-			t.closedPush(a, prev)
+			if err := t.closedPush(a, prev); err != nil {
+				return err
+			}
 		case "resolve":
 			if strings.TrimSpace(ev.Text) == "" || utf8.RuneCountInString(ev.Text) > 4000 {
 				return &model.Problem{Status: 422, Code: "invalid", Detail: "a resolution says what was done: text, 1 to 4000 characters"}

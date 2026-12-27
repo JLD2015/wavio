@@ -315,7 +315,9 @@ func (t *txn) replace(old *askRow, ask *model.Ask, st Settings) (*askRow, error)
 			return nil, err
 		}
 	}
-	t.closedPush(old, prev)
+	if err := t.closedPush(old, prev); err != nil {
+		return nil, err
+	}
 	return t.open(ask, wish, st)
 }
 
@@ -806,8 +808,7 @@ func (t *txn) withdraw2(a *askRow, ev *agentEvent2, hash string) error {
 			return err
 		}
 	}
-	t.closedPush(a, prev)
-	return nil
+	return t.closedPush(a, prev)
 }
 
 // use2 spends an answer: everything is checked, and the answer marked, in one
