@@ -117,7 +117,7 @@ night has work** read what it needs, in full:
 
 ## Owner decisions for this task
 
-- **What it is for:** the four points at the top. For the Wavio tasks only (2026-12-11).
+- **For the Wavio tasks only** (2026-12-11).
 - **The experiments live in Baserow, the per-run measurements in `ops/review/metrics.csv`**
   (2026-12-11).
 - **Sunday to Friday at 23:47 SAST, never Saturday** (2026-12-11: "lined up to work correctly with
@@ -131,8 +131,6 @@ but pushes only its notes (titled `[DRY RUN]`, with the exact before and after o
 sends every Ask with `mode: test`.
 
 ## How a run goes
-
-Keep a running log in the scratchpad (never secrets).
 
 ### 1. Can this run go ahead, and is there work?
 
@@ -150,7 +148,7 @@ Keep a running log in the scratchpad (never secrets).
 - **Is there work?** Since the period start (step 3), did any of these happen?
   - a task on the roster fired, or a scheduled task changed (`list_triggers`);
   - someone else committed to `main` (`git log origin/main --since=<period start>`);
-  - a `server/wavio*` Ask was answered, expired or withdrawn (`wavio.py open --all --days 35`);
+  - a `server/wavio*` Ask was answered, expired or withdrawn (*Permissions*, Wavio);
   - an experiment `running` or `extended` is due (*Evaluate after* today or earlier).
 
   **If none, it is a quiet night**, as most are: do step 7a from the rows and `list_triggers` you
@@ -293,12 +291,11 @@ Ask. Check that it parses as JSON. The code audit deploys it.
 Append this run's own `task-review` row to `ops/review/metrics.csv` (quiet night: `quiet` 1, `idle`
 1, the rest 0 or empty). If the night measured, judged or changed anything, also write
 `ops/notes/task-review/YYYY-MM-DD.md`, short: roster changes, runs measured, verdicts, new
-experiments, findings left and why, what you couldn't check. Never secrets, Ask content or anyone's
-email address. Push to `main` (`Wavio review YYYY-MM-DD`). No summary in Wavio.
+experiments, findings left and why, what you couldn't check. Push to `main`
+(`Wavio review YYYY-MM-DD`).
 
 ### 11. If something can't be reached
 
 - **Baserow:** measure and write notes, but judge and start nothing. Second night in a row: one
   alert (key `server/wavio-review/baserow`).
-- **GitHub or Wavio:** change nothing, send one alert (by email if Wavio is the one down,
-  `ops/docs/asks.md`), and stop.
+- **GitHub or Wavio:** change nothing, and do what `ops/README.md`, *Always*, says.
